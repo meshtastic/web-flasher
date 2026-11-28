@@ -70,4 +70,16 @@ describe('resolveDeviceQuery', () => {
   it('does not select a hidden board, even the only one with that hwModel', () => {
     expect(resolveDeviceQuery({ hwModel: '117' }, TARGETS, [REPEATER_MINI_HP])).toEqual({ kind: 'unknown' })
   })
+
+  it('judges sharing across the whole registry, not just the picker', () => {
+    const registry = [...TARGETS, RAK_1W, REPEATER_MINI_HP]
+    expect(resolveDeviceQuery({ hwModel: '117' }, [...TARGETS, RAK_1W], registry))
+      .toEqual({ kind: 'ambiguous', candidates: [RAK_1W, REPEATER_MINI_HP] })
+    expect(resolveDeviceQuery({ hwModel: '9' }, TARGETS, registry)).toEqual({ kind: 'target', target: RAK })
+  })
+
+  it('counts a board once when the picker holds a copy of its registry entry', () => {
+    const eventRak = { ...RAK, displayName: 'RAK (event build)' }
+    expect(resolveDeviceQuery({ hwModel: '9' }, [eventRak], [RAK])).toEqual({ kind: 'target', target: eventRak })
+  })
 })

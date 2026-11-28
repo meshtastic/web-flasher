@@ -384,7 +384,7 @@ const selectDeviceFromQuery = async (params) => {
   const hwModel = params.get('hwModel')
   if (!device && !hwModel) return
   if (!(await waitForDeviceTargets())) return
-  const match = resolveDeviceQuery({ device, hwModel }, deviceStore.targets, deviceStore.unsupportedApiTargets)
+  const match = resolveDeviceQuery({ device, hwModel }, deviceStore.targets, deviceStore.knownApiTargets)
   if (!match || match.kind === 'ambiguous') return
   if (match.kind === 'unknown') {
     toastStore.warning(t('firmware.title'), t('firmware.pr.device_unknown'))
