@@ -12,55 +12,18 @@ Each file is an original illustration of a device sold by its manufacturer. The 
 
 ## SVG Export Guidelines
 
-When adding new device SVG assets, please follow these guidelines to ensure cross-renderer compatibility (browsers, Coil, Skiko, Desktop, Linux file managers, etc.).
+The apps render these files with Skia on desktop and web, which ignores `<style>` blocks, `<text>` and external references. A shape painted only by a CSS class shows up black there.
 
-### Preferred Format
+1. Paint with presentation attributes (`fill`, `stroke`, `stroke-width`, ...) on each element. A `<style>` block is fine as long as every class rule is mirrored as an attribute.
+2. Give stroke-only shapes an explicit `fill="none"`.
+3. Convert text to paths before export.
+4. No CSS variables, `currentColor`, external fonts or linked images.
 
-Use inline SVG presentation attributes directly on elements:
-
-```xml
-<path fill="#232527" stroke="#d9ddd6" stroke-width="0.25" d="..." />
-```
-
-### Acceptable (with fallback)
-
-CSS class-based styling is acceptable if inline fallbacks are also provided:
-
-```xml
-<style>.cls-1{fill:#232527}</style>
-<path class="cls-1" fill="#232527" d="..." />
-```
-
-This approach works in both browsers (using CSS) and non-browser renderers (using inline attributes).
-
-### Not Preferred
-
-CSS class-based styling without inline fallbacks:
-
-```xml
-<style>.cls-1{fill:#232527}</style>
-<path class="cls-1" d="..." />
-```
-
-### Export Rules
-
-1. **Use inline attributes**: Prefer inline `fill`, `stroke`, `stroke-width`, etc. directly on SVG elements
-2. **Or use fallbacks**: If using `<style>` blocks, always add corresponding inline attributes as fallbacks
-3. **Avoid `style` attributes**: Inline `style="..."` attributes are less portable
-4. **No CSS variables**: Avoid `currentColor`, CSS custom properties
-5. **No external references**: No external fonts, images, or URL-based assets
-6. **Use explicit attributes**: Prefer `fill="none"` over omitting fill for shapes that need strokes
-
-### Automation
-
-The `scripts/add_svg_inline_fallbacks.py` script adds inline fallbacks to SVGs that use CSS classes:
+After adding or editing an SVG, mirror its class rules:
 
 ```bash
-python3 scripts/add_svg_inline_fallbacks.py public/img/devices/
+node scripts/inline-svg-styles.ts            # rewrite files in public/img/devices
+node scripts/inline-svg-styles.ts --check    # list files that still need it
 ```
 
-This script:
-- Parses `<style>` blocks and extracts CSS rules
-- Adds inline presentation attributes to elements as fallbacks
-- Preserves the original `<style>` block for browser compatibility
-- Works with both `class=` attributes and inline `style=` attributes
+The script is safe to rerun and never changes how a browser draws the file, since a class rule outranks an attribute there. `pnpm test` fails on any device SVG that still depends on its `<style>` block.
