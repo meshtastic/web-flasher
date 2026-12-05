@@ -81,6 +81,10 @@ describe('supportsOtafix', () => {
     expect(supportsOtafix(null, makeTarget({ platformioTarget: 'rak4631' }))).toBe(false)
     expect(supportsOtafix(MANIFEST, undefined)).toBe(false)
   })
+
+  it('does not match when the manifest names no release tag', () => {
+    expect(supportsOtafix({ ...MANIFEST, otafixReleaseTag: '' }, makeTarget({ platformioTarget: 'rak4631' }))).toBe(false)
+  })
 })
 
 describe('fetchMaintenanceUf2Manifest', () => {
