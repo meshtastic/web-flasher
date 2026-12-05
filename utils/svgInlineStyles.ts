@@ -43,7 +43,7 @@ export function parseClassRules(css: string): Rule[] {
       const prop = decl.slice(0, colon).trim().toLowerCase()
       const value = decl.slice(colon + 1).trim()
       if (!prop || !value) continue
-      if (value.includes('!important')) throw new Error(`unsupported !important in rule for ${match[1].trim()}`)
+      if (/!\s*important/i.test(value)) throw new Error(`unsupported !important in rule for ${match[1].trim()}`)
       if (!PRESENTATION.has(prop)) throw new Error(`unsupported property "${prop}": not an SVG presentation attribute`)
       decls.set(prop, value)
     }
@@ -109,7 +109,9 @@ function rewriteStartTag(tag: string, rules: Rule[]): string {
 /** Returns the document with every class-derived declaration mirrored as an attribute. */
 export function inlineClassStyles(svg: string): string {
   const live = svg.replace(/<!--[\s\S]*?-->/g, '')
-  const css = [...live.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
+  const blocks = [...live.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/g)]
+  if (blocks.some((m) => /\bmedia\s*=/.test(m[1]))) throw new Error('unsupported <style media=...>: it applies only conditionally')
+  const css = blocks.map((m) => m[2]).join('\n')
   if (!css.trim()) return svg
   const rules = parseClassRules(css)
 

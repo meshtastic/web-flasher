@@ -31,6 +31,15 @@ describe('inlineClassStyles', () => {
     expect(() => inlineClassStyles(svg('rect{fill:red;}', '<rect/>'))).toThrow(/unsupported selector/)
   })
 
+  it('rejects any spelling of !important, which an attribute cannot carry', () => {
+    expect(() => inlineClassStyles(svg('.a{fill:none ! IMPORTANT;}', '<rect class="a"/>'))).toThrow(/!important/)
+  })
+
+  it('rejects a media-conditional style block', () => {
+    const doc = '<svg xmlns="http://www.w3.org/2000/svg"><style media="print">.a{fill:red}</style><rect class="a" fill="blue"/></svg>'
+    expect(() => inlineClassStyles(doc)).toThrow(/media/)
+  })
+
   it('rejects CSS properties whose attribute means something else', () => {
     expect(() => inlineClassStyles(svg('.a{transform:rotate(45deg);}', '<rect class="a" transform="translate(1 2)"/>'))).toThrow(
       /unsupported property "transform"/,
