@@ -17,6 +17,21 @@ interface Rule {
 
 const SIMPLE_CLASS = /^\.([A-Za-z_][\w-]*)$/
 
+// SVG presentation attributes: a CSS property outside this set (transform, say) has no
+// attribute of the same meaning, so mirroring it could change what a browser draws.
+const PRESENTATION = new Set([
+  'alignment-baseline', 'baseline-shift', 'clip', 'clip-path', 'clip-rule', 'color',
+  'color-interpolation', 'color-interpolation-filters', 'color-rendering', 'cursor', 'direction',
+  'display', 'dominant-baseline', 'fill', 'fill-opacity', 'fill-rule', 'filter', 'flood-color',
+  'flood-opacity', 'font-family', 'font-size', 'font-size-adjust', 'font-stretch', 'font-style',
+  'font-variant', 'font-weight', 'image-rendering', 'letter-spacing', 'lighting-color',
+  'marker-end', 'marker-mid', 'marker-start', 'mask', 'opacity', 'overflow', 'pointer-events',
+  'shape-rendering', 'stop-color', 'stop-opacity', 'stroke', 'stroke-dasharray',
+  'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity',
+  'stroke-width', 'text-anchor', 'text-decoration', 'text-rendering', 'unicode-bidi', 'visibility',
+  'word-spacing', 'writing-mode',
+])
+
 export function parseClassRules(css: string): Rule[] {
   const rules: Rule[] = []
   const cleaned = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!\[CDATA\[|\]\]>/g, '')
@@ -25,10 +40,11 @@ export function parseClassRules(css: string): Rule[] {
     for (const decl of match[2].split(';')) {
       const colon = decl.indexOf(':')
       if (colon < 0) continue
-      const prop = decl.slice(0, colon).trim()
+      const prop = decl.slice(0, colon).trim().toLowerCase()
       const value = decl.slice(colon + 1).trim()
       if (!prop || !value) continue
       if (value.includes('!important')) throw new Error(`unsupported !important in rule for ${match[1].trim()}`)
+      if (!PRESENTATION.has(prop)) throw new Error(`unsupported property "${prop}": not an SVG presentation attribute`)
       decls.set(prop, value)
     }
     for (const selector of match[1].split(',')) {
@@ -92,7 +108,8 @@ function rewriteStartTag(tag: string, rules: Rule[]): string {
 
 /** Returns the document with every class-derived declaration mirrored as an attribute. */
 export function inlineClassStyles(svg: string): string {
-  const css = [...svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
+  const live = svg.replace(/<!--[\s\S]*?-->/g, '')
+  const css = [...live.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
   if (!css.trim()) return svg
   const rules = parseClassRules(css)
 

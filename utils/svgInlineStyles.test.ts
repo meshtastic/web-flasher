@@ -22,13 +22,19 @@ describe('inlineClassStyles', () => {
     expect(out).toContain('<rect class="a" fill="#3d3d3d"/>')
   })
 
-  it('changes nothing when run on its own output', () => {
-    const once = inlineClassStyles(svg('.a,.b{fill:none;}.a{stroke:#fff;}', '<rect class="a"/><path class="b"\n  d="M0 0"/>'))
-    expect(inlineClassStyles(once)).toBe(once)
+  it('ignores a commented-out style block', () => {
+    const doc = '<svg xmlns="http://www.w3.org/2000/svg"><!-- <style>.a{fill:red}</style> --><path class="a"/></svg>'
+    expect(inlineClassStyles(doc)).toBe(doc)
   })
 
   it('rejects selectors it cannot mirror instead of skipping them', () => {
     expect(() => inlineClassStyles(svg('rect{fill:red;}', '<rect/>'))).toThrow(/unsupported selector/)
+  })
+
+  it('rejects CSS properties whose attribute means something else', () => {
+    expect(() => inlineClassStyles(svg('.a{transform:rotate(45deg);}', '<rect class="a" transform="translate(1 2)"/>'))).toThrow(
+      /unsupported property "transform"/,
+    )
   })
 })
 
@@ -36,7 +42,7 @@ describe('device images', () => {
   const dir = join(__dirname, '..', 'public', 'img', 'devices')
   const files = readdirSync(dir).filter((f) => f.endsWith('.svg'))
 
-  it.each(files)('%s paints without its <style> block (run scripts/inline-svg-styles.ts)', (file) => {
+  it.each(files)('%s carries its class rules as attributes (run scripts/inline-svg-styles.ts)', (file) => {
     const content = readFileSync(join(dir, file), 'utf8')
     expect(inlineClassStyles(content) === content).toBe(true)
   })
