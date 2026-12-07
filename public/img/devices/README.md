@@ -19,11 +19,13 @@ The apps render these files with Skia on desktop and web, which ignores `<style>
 3. Convert text to paths before export.
 4. No CSS variables, `currentColor`, external fonts or linked images.
 
-After adding or editing an SVG, mirror its class rules:
+The site build mirrors every device SVG's class rules onto its elements as attributes, so a new image is served correctly as committed. `pnpm test` fails on an SVG that uses CSS the build cannot mirror (selectors other than `.class`, `!important`, `<style media>`, or non-presentation properties).
+
+To apply the same rewrite to the files in the repo:
 
 ```bash
 node scripts/inline-svg-styles.ts            # rewrite files in public/img/devices
-node scripts/inline-svg-styles.ts --check    # list files that still need it
+node scripts/inline-svg-styles.ts --check    # list files that would change
 ```
 
-The script is safe to rerun and never changes how a browser draws the file, since a class rule outranks an attribute there. `pnpm test` fails on any device SVG that still depends on its `<style>` block.
+The rewrite is safe to rerun and never changes how a browser draws the file, since a class rule outranks an attribute there.

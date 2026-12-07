@@ -51,8 +51,7 @@ describe('device images', () => {
   const dir = join(__dirname, '..', 'public', 'img', 'devices')
   const files = readdirSync(dir).filter((f) => f.endsWith('.svg'))
 
-  it.each(files)('%s carries its class rules as attributes (run scripts/inline-svg-styles.ts)', (file) => {
-    const content = readFileSync(join(dir, file), 'utf8')
-    expect(inlineClassStyles(content) === content).toBe(true)
+  it.each(files)('%s uses only CSS the build can mirror onto attributes', (file) => {
+    expect(() => inlineClassStyles(readFileSync(join(dir, file), 'utf8'))).not.toThrow()
   })
 })

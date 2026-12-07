@@ -1,5 +1,8 @@
 // nuxt.config.ts
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { defineNuxtConfig } from 'nuxt/config'
+import { inlineClassStyles } from './utils/svgInlineStyles'
 
 // Origin the built app's `api/...` calls resolve to, and the default target of the
 // dev proxy below — so one variable moves the whole app between API deployments.
@@ -19,6 +22,24 @@ const ignoredDevWatchPaths = [
 export default defineNuxtConfig({
 
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt', '@nuxtjs/i18n', '@nuxt/eslint'],
+  hooks: {
+    // The apps draw device SVGs with Skia, which ignores <style>; mirror class rules onto
+    // every deployed copy so a new image is served correctly even if nobody ran the script.
+    'nitro:build:public-assets': async (nitro) => {
+      const dir = join(nitro.options.output.publicDir, 'img', 'devices')
+      for (const name of (await readdir(dir)).filter(f => f.endsWith('.svg'))) {
+        const path = join(dir, name)
+        const before = await readFile(path, 'utf8')
+        try {
+          const after = inlineClassStyles(before)
+          if (after !== before) await writeFile(path, after)
+        }
+        catch (error) {
+          console.warn(`[device svgs] ${name} served as-is: ${(error as Error).message}`)
+        }
+      }
+    },
+  },
 
   ssr: false,
   devtools: { enabled: true },
