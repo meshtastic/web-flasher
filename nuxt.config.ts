@@ -27,7 +27,8 @@ export default defineNuxtConfig({
     // every deployed copy so a new image is served correctly even if nobody ran the script.
     'nitro:build:public-assets': async (nitro) => {
       const dir = join(nitro.options.output.publicDir, 'img', 'devices')
-      for (const name of (await readdir(dir)).filter(f => f.endsWith('.svg'))) {
+      const names = await readdir(dir).catch(() => [] as string[])
+      for (const name of names.filter(f => f.endsWith('.svg'))) {
         const path = join(dir, name)
         const before = await readFile(path, 'utf8')
         try {
