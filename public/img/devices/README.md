@@ -10,16 +10,24 @@ These assets are proprietary and protected by international copyright laws. Unau
 
 Each file is an original illustration of a device sold by its manufacturer. The drawing is Meshtastic's work. The product it depicts, and that manufacturer's own logos, marks, and trade dress, remain theirs, and this notice grants no right to either.
 
-## SVG Export Guidelines
+## Exporting device SVGs
 
-The apps render these files with Skia on desktop and web, which ignores `<style>` blocks, `<text>` and external references. A shape painted only by a CSS class shows up black there.
+These images are drawn by browsers, by the Android, desktop, web and Apple apps, and by [meshtastic/3d-assets](https://github.com/meshtastic/3d-assets), which builds a 3D model from each one. To look the same everywhere:
 
-1. Paint with presentation attributes (`fill`, `stroke`, `stroke-width`, ...) on each element. A `<style>` block is fine as long as every class rule is mirrored as an attribute.
-2. Give stroke-only shapes an explicit `fill="none"`.
-3. Convert text to paths before export.
-4. No CSS variables, `currentColor`, external fonts or linked images.
+1. Draw the front of the device, straight on, at its real proportions, one device per file. 3d-assets scales the outline to the device's width.
+2. Convert all text to outlines. The desktop and web apps do not draw `<text>`.
+3. Use flat colors and gradients. No filters or effects (drop shadows, blurs, glows), placed raster images, external fonts or links.
+4. Name the file as the device's entry in the hardware list's `images`, for example `heltec-v3.svg`.
 
-The site build mirrors every device SVG's class rules onto its elements as attributes, so a new image is served correctly as committed. `pnpm test` fails on an SVG that uses CSS the build cannot mirror (selectors other than `.class`, `!important`, `<style media>`, or non-presentation properties).
+Export settings:
+
+- Illustrator: File > Export > Export As > SVG, with Styling set to Internal CSS and Font set to Convert to Outlines. Keep Internal CSS: 3d-assets matches parts by the `cls-N` class names.
+- Inkscape: convert text with Path > Object to Path, then save as Plain SVG.
+- Figma: export as SVG with Outline text on.
+
+Re-exporting from Illustrator renumbers the `cls-N` classes. Before replacing an image, check whether its 3d-assets spec matches on classes (`class =` in `models/specs/<name>.toml`), and if it does, say so on the PR so the spec can be updated with it.
+
+The desktop and web apps draw with Skia, which ignores `<style>`. The site build copies every class rule onto its elements as attributes, so an image is served correctly as committed. `pnpm test` fails on CSS the build cannot copy (selectors other than `.class`, `!important`, `<style media>`, or properties with no matching attribute); Illustrator's Internal CSS never produces these.
 
 To apply the same rewrite to the files in the repo:
 
