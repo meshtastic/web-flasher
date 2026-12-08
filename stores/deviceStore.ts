@@ -75,6 +75,8 @@ export const useDeviceStore = defineStore('device', {
       // and the long-retired. Held back from `targets` until the Konami code
       // reveals them; see unsupportedTargetsUnlocked below.
       unsupportedApiTargets: <DeviceHardware[]>[],
+      // Every flashable board the registry lists, picker or not.
+      knownApiTargets: <DeviceHardware[]>[],
       isConnecting: false,
       abortController: <AbortController | undefined>undefined,
       readerClosed: <Promise<any> | undefined>undefined,
@@ -270,6 +272,7 @@ export const useDeviceStore = defineStore('device', {
           ? { ...t, activelySupported: true }
           : t))
         .map((t: DeviceHardware) => ({ ...t, images: deviceIllustrations(t.images) }))
+      this.knownApiTargets = flashable
       if (vendorCobrandingTag.length > 0) {
         this.apiTargets = flashable.filter(
           (t: DeviceHardware) => t.activelySupported && t.tags?.includes(vendorCobrandingTag),
