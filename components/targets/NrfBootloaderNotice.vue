@@ -100,7 +100,7 @@
 
 <script lang="ts" setup>
 import { Info } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useDeviceStore } from '../../stores/deviceStore'
@@ -115,7 +115,7 @@ import { isDrivePickerSupported, pickUf2Drive, readInfoUf2, writeUf2 } from '~/u
 
 type Phase
   = | { kind: 'idle' }
-    | { kind: 'resolved', boardId: string, installed: string | null, image: OtafixImage }
+    | { kind: 'resolved', boardId: string, installed: string | null, image: OtafixImage, target: string | null }
     | { kind: 'current', boardId: string }
     | { kind: 'installing' }
     | { kind: 'sent' }
@@ -131,6 +131,15 @@ const busy = ref(false)
 let drive: FileSystemDirectoryHandle | null = null
 
 const releaseTag = computed(() => deviceStore.$state.maintenanceUf2?.otafixReleaseTag ?? '')
+const selectedTarget = () => deviceStore.$state.selectedTarget?.platformioTarget ?? null
+
+// The image depends on the selected board through targetOverrides, and this modal stays
+// mounted across boards, so a new selection needs the drive read again.
+watch(selectedTarget, () => {
+  if (phase.value.kind === 'installing') return
+  drive = null
+  phase.value = { kind: 'idle' }
+})
 
 const selectDrive = async () => {
   busy.value = true
@@ -153,11 +162,8 @@ const selectDrive = async () => {
       phase.value = { kind: 'failed', message: t('flash.bootloader.no_board_id') }
       return
     }
-    const image = otafixImageForBoardId(
-      deviceStore.$state.maintenanceUf2,
-      info.boardId,
-      deviceStore.$state.selectedTarget?.platformioTarget,
-    )
+    const target = selectedTarget()
+    const image = otafixImageForBoardId(deviceStore.$state.maintenanceUf2, info.boardId, target)
     if (!image) {
       phase.value = { kind: 'failed', message: t('flash.bootloader.unknown_board', { boardId: info.boardId }) }
     }
@@ -166,7 +172,7 @@ const selectDrive = async () => {
       phase.value = { kind: 'current', boardId: info.boardId }
     }
     else {
-      phase.value = { kind: 'resolved', boardId: info.boardId, installed: info.bootloaderVersion, image }
+      phase.value = { kind: 'resolved', boardId: info.boardId, installed: info.bootloaderVersion, image, target }
     }
   }
   catch (error) {
@@ -180,7 +186,7 @@ const selectDrive = async () => {
 
 const install = async () => {
   if (phase.value.kind !== 'resolved' || !drive) return
-  const { image } = phase.value
+  const { image, target } = phase.value
   busy.value = true
   phase.value = { kind: 'installing' }
   let data: Blob
@@ -191,6 +197,12 @@ const install = async () => {
     console.error('Downloading the bootloader failed:', error)
     phase.value = { kind: 'failed', message: t('flash.bootloader.download_failed') }
     busy.value = false
+    return
+  }
+  if (selectedTarget() !== target) {
+    drive = null
+    busy.value = false
+    phase.value = { kind: 'failed', message: t('flash.bootloader.target_changed') }
     return
   }
   const result = await writeUf2(drive, image.fileName, data)

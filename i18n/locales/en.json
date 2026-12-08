@@ -159,6 +159,7 @@
       "not_uf2_drive": "That folder has no INFO_UF2.TXT, so it is not a UF2 bootloader drive. Select the drive the device mounts in DFU mode.",
       "no_board_id": "INFO_UF2.TXT has no Board-ID line, so the board can't be identified safely. Nothing was written.",
       "unknown_board": "No Meshtastic nRF52 Bootloader is published for board {boardId}. Nothing was written.",
+      "target_changed": "The selected board changed during the download, so nothing was written. Select the drive again.",
       "read_failed": "Couldn't read the drive. Select the drive the device mounts in DFU mode.",
       "download_failed": "Couldn't download the bootloader, or it failed its checksum. Nothing was written. Try again later.",
       "write_failed": "Writing the file to the drive failed, so the bootloader is unchanged. Enter DFU mode, select the drive and try again."
