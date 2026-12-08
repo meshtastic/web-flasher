@@ -5,6 +5,7 @@ import {
   vendorCobrandingTag,
 } from '~/types/resources'
 import { MAKER_TIER_FILTER, deviceTier } from '~/utils/deviceTier'
+import { deviceIllustrations } from '~/utils/deviceImages'
 import { applyEventDeviceOverrides } from '~/utils/eventDevices'
 import { isUnsupportedDevice } from '~/utils/unsupportedDevices'
 import {
@@ -262,13 +263,15 @@ export const useDeviceStore = defineStore('device', {
       }
     },
     setTargetsList(targets: DeviceHardware[]) {
-      // meshtasticd targets are never flashable from here, whatever their
-      // support status, so they are dropped from both lists up front.
       const flashable = targets
-        .filter((t: DeviceHardware) => !t.architecture.toLowerCase().startsWith('portduino'))
+        .filter((t: DeviceHardware) => {
+          const architecture = t.architecture.toLowerCase()
+          return !architecture.startsWith('portduino') && architecture !== 'virtual'
+        })
         .map((t: DeviceHardware) => (PREVIEW_FORCE_SUPPORTED.includes(t.hwModelSlug)
           ? { ...t, activelySupported: true }
           : t))
+        .map((t: DeviceHardware) => ({ ...t, images: deviceIllustrations(t.images) }))
       this.knownApiTargets = flashable
       if (vendorCobrandingTag.length > 0) {
         this.apiTargets = flashable.filter(

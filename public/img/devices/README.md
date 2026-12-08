@@ -10,57 +10,31 @@ These assets are proprietary and protected by international copyright laws. Unau
 
 Each file is an original illustration of a device sold by its manufacturer. The drawing is Meshtastic's work. The product it depicts, and that manufacturer's own logos, marks, and trade dress, remain theirs, and this notice grants no right to either.
 
-## SVG Export Guidelines
+## Exporting device SVGs
 
-When adding new device SVG assets, please follow these guidelines to ensure cross-renderer compatibility (browsers, Coil, Skiko, Desktop, Linux file managers, etc.).
+These images are drawn by browsers, by the Android, desktop, web and Apple apps, and by [meshtastic/3d-assets](https://github.com/meshtastic/3d-assets), which builds a 3D model from each one. To look the same everywhere:
 
-### Preferred Format
+1. Draw the front of the device, straight on, at its real proportions, one device per file. 3d-assets scales the outline to the device's width.
+2. Convert all text to outlines. The desktop and web apps do not draw `<text>`.
+3. Use flat colors and gradients. Avoid filters and effects (drop shadows, blurs, glows), and use no placed raster images, external fonts or links.
+4. Keep the root `viewBox`; the apps size the image from it.
+5. Name the file as the device's entry in the hardware list's `images`, for example `heltec-v3.svg`.
 
-Use inline SVG presentation attributes directly on elements:
+Export settings:
 
-```xml
-<path fill="#232527" stroke="#d9ddd6" stroke-width="0.25" d="..." />
-```
+- Illustrator: File > Export > Export As > SVG, with Styling set to Internal CSS and Font set to Convert to Outlines. Keep Internal CSS: 3d-assets matches parts by the `cls-N` class names.
+- Inkscape: convert text with Path > Object to Path, then save as Plain SVG.
+- Figma: export as SVG with Outline text on.
 
-### Acceptable (with fallback)
+Re-exporting from Illustrator can renumber the `cls-N` classes. Before replacing an image, check whether its 3d-assets spec matches on classes (`class =` in `models/specs/<name>.toml`), and if it does, say so on the PR so the spec can be updated with it.
 
-CSS class-based styling is acceptable if inline fallbacks are also provided:
+The desktop and web apps draw with Skia, which ignores `<style>`. The site build copies every class rule onto its elements as attributes, so an image is served correctly as committed. `pnpm test` fails on CSS the build cannot copy (selectors other than `.class`, `!important`, `<style media>`, or properties with no matching attribute).
 
-```xml
-<style>.cls-1{fill:#232527}</style>
-<path class="cls-1" fill="#232527" d="..." />
-```
-
-This approach works in both browsers (using CSS) and non-browser renderers (using inline attributes).
-
-### Not Preferred
-
-CSS class-based styling without inline fallbacks:
-
-```xml
-<style>.cls-1{fill:#232527}</style>
-<path class="cls-1" d="..." />
-```
-
-### Export Rules
-
-1. **Use inline attributes**: Prefer inline `fill`, `stroke`, `stroke-width`, etc. directly on SVG elements
-2. **Or use fallbacks**: If using `<style>` blocks, always add corresponding inline attributes as fallbacks
-3. **Avoid `style` attributes**: Inline `style="..."` attributes are less portable
-4. **No CSS variables**: Avoid `currentColor`, CSS custom properties
-5. **No external references**: No external fonts, images, or URL-based assets
-6. **Use explicit attributes**: Prefer `fill="none"` over omitting fill for shapes that need strokes
-
-### Automation
-
-The `scripts/add_svg_inline_fallbacks.py` script adds inline fallbacks to SVGs that use CSS classes:
+To apply the same rewrite to the files in the repo:
 
 ```bash
-python3 scripts/add_svg_inline_fallbacks.py public/img/devices/
+node scripts/inline-svg-styles.ts            # rewrite files in public/img/devices
+node scripts/inline-svg-styles.ts --check    # list files that would change
 ```
 
-This script:
-- Parses `<style>` blocks and extracts CSS rules
-- Adds inline presentation attributes to elements as fallbacks
-- Preserves the original `<style>` block for browser compatibility
-- Works with both `class=` attributes and inline `style=` attributes
+The rewrite is safe to rerun. It copies only SVG presentation properties, and a class rule outranks an attribute in browsers, so browser rendering does not change.
