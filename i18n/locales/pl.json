@@ -79,7 +79,8 @@
       "complete": "zakończone",
       "partition_app": "aplikacja",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Użytkownicy Linuksa: jeśli nie można otworzyć portu szeregowego, dodaj swoje konto do grupy dialout (sudo usermod -a -G dialout $USER). Następnie wyloguj się i zaloguj ponownie albo uruchom ponownie przeglądarkę w sesji z uaktualnionym członkostwem w grupie."
     },
     "uf2": {
       "enter_dfu_mode": "Wejdź w tryb (UF2) DFU",

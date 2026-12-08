@@ -79,7 +79,8 @@
       "complete": "kész",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fájlrendszer"
+      "partition_fs": "fájlrendszer",
+      "linux_permission_tip": "Linux-felhasználók: ha a soros port nem nyitható meg, adja hozzá felhasználói fiókját a dialout csoporthoz (sudo usermod -a -G dialout $USER). Ezután jelentkezzen ki, majd vissza, vagy indítsa újra a böngészőt olyan munkamenetből, amely már az új csoporttagságot használja."
     },
     "uf2": {
       "enter_dfu_mode": "Lépés DFU (UF2) módba",

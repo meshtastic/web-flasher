@@ -79,7 +79,8 @@
       "complete": "completo",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Usuários do Linux: se não for possível abrir a porta serial, adicione sua conta de usuário ao grupo dialout (sudo usermod -a -G dialout $USER). Depois, saia da sessão e entre novamente ou reinicie o navegador a partir de uma sessão com a participação no grupo atualizada."
     },
     "uf2": {
       "enter_dfu_mode": "Entrar no modo (UF2) DFU",

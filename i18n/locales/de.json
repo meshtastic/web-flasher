@@ -79,7 +79,8 @@
       "complete": "fertig",
       "partition_app": "App",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linux-Nutzer: Wenn sich der serielle Anschluss nicht öffnen lässt, fügen Sie Ihr Benutzerkonto zur Gruppe dialout hinzu (sudo usermod -a -G dialout $USER). Melden Sie sich anschließend ab und wieder an oder starten Sie den Browser in einer Sitzung mit der aktualisierten Gruppenmitgliedschaft neu."
     },
     "uf2": {
       "enter_dfu_mode": "In den (UF2) DFU Modus wechseln",

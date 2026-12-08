@@ -79,7 +79,8 @@
       "complete": "完了",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linuxをご利用の場合：シリアルポートを開けないときは、ユーザーアカウントをdialoutグループに追加してください（sudo usermod -a -G dialout $USER）。その後、ログアウトして再度ログインするか、グループ所属が更新されたセッションからブラウザーを再起動してください。"
     },
     "uf2": {
       "enter_dfu_mode": "(UF2) DFU モードに入る",

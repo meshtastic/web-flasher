@@ -79,7 +79,8 @@
       "complete": "completado",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Usuarios de Linux: si no se puede abrir el puerto serie, añade tu cuenta de usuario al grupo dialout (sudo usermod -a -G dialout $USER). Después, cierra sesión y vuelve a iniciarla, o reinicia el navegador desde una sesión con la pertenencia al grupo actualizada."
     },
     "uf2": {
       "enter_dfu_mode": "Entrar en modo DFU (UF2)",

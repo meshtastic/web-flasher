@@ -76,7 +76,8 @@
       "complete": "完成",
       "partition_app": "应用",
       "partition_ota": "OTA（空中升级）",
-      "partition_fs": "文件系统"
+      "partition_fs": "文件系统",
+      "linux_permission_tip": "Linux 用户：如果无法打开串口，请将你的用户帐户加入 dialout 组（sudo usermod -a -G dialout $USER）。然后注销并重新登录，或在组成员身份已更新的会话中重启浏览器。"
     },
     "uf2": {
       "enter_dfu_mode": "进入 (UF2) DFU 模式",

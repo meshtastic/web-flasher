@@ -79,7 +79,8 @@
       "complete": "valmis",
       "partition_app": "sovellus",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linux-käyttäjät: jos sarjaporttia ei voi avata, lisää käyttäjätilisi dialout-ryhmään (sudo usermod -a -G dialout $USER). Kirjaudu sitten ulos ja takaisin sisään tai käynnistä selain uudelleen istunnossa, jossa ryhmäjäsenyys on päivitetty."
     },
     "uf2": {
       "enter_dfu_mode": "Syötä (UF2) DFU-tila",

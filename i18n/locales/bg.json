@@ -79,7 +79,8 @@
       "complete": "завършени",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "За потребителите на Linux: ако серийният порт не може да бъде отворен, добавете потребителския си акаунт към групата dialout (sudo usermod -a -G dialout $USER). След това излезте от профила си и влезте отново или рестартирайте браузъра в сесия с обновеното членство в групата."
     },
     "uf2": {
       "enter_dfu_mode": "Влизане в (UF2) DFU режим",

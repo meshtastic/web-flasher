@@ -79,7 +79,8 @@
       "complete": "klart",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linux-användare: om serieporten inte kan öppnas lägger du till ditt användarkonto i gruppen dialout (sudo usermod -a -G dialout $USER). Logga sedan ut och in igen eller starta om webbläsaren från en session med det uppdaterade gruppmedlemskapet."
     },
     "uf2": {
       "enter_dfu_mode": "Starta (UF2) DFU-läge",

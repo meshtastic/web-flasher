@@ -76,7 +76,8 @@
       "complete": "完成",
       "partition_app": "應用區",
       "partition_ota": "OTA 區",
-      "partition_fs": "檔案系統區"
+      "partition_fs": "檔案系統區",
+      "linux_permission_tip": "Linux 使用者：如果無法開啟序列埠，請將你的使用者帳戶加入 dialout 群組（sudo usermod -a -G dialout $USER）。接著登出再登入，或在群組成員資格已更新的工作階段中重新啟動瀏覽器。"
     },
     "uf2": {
       "enter_dfu_mode": "進入（UF2）DFU 模式",

@@ -79,7 +79,8 @@
       "complete": "valmis",
       "partition_app": "rakendus",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linuxi kasutajad: kui jadaporti ei saa avada, lisage oma kasutajakonto gruppi dialout (sudo usermod -a -G dialout $USER). Seejärel logige välja ja uuesti sisse või taaskäivitage brauser seansis, kus grupikuuluvus on uuendatud."
     },
     "uf2": {
       "enter_dfu_mode": "Mine (UF2) DFU režiimi",

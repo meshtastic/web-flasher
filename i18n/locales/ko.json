@@ -79,7 +79,8 @@
       "complete": "완료",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linux 사용자: 시리얼 포트를 열 수 없으면 사용자 계정을 dialout 그룹에 추가하세요(sudo usermod -a -G dialout $USER). 그런 다음 로그아웃 후 다시 로그인하거나 그룹 구성원이 갱신된 세션에서 브라우저를 다시 시작하세요."
     },
     "uf2": {
       "enter_dfu_mode": "DFU 모드 진입",

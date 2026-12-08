@@ -640,8 +640,11 @@ export const useFirmwareStore = defineStore('firmware', {
       terminal.writeln('')
       terminal.writeln(`\x1b[38;5;9m${error}\x1b[0m`)
       const msg = error?.message || String(error)
-      if (/permission|access|denied|failed to open/i.test(msg)) {
-        terminal.writeln('\x1b[33mTip: On Linux, ensure your user account has serial port permissions (sudo usermod -a -G dialout $USER), then log out and back in for group membership to take effect.\x1b[0m')
+      const isLinux = typeof navigator !== 'undefined'
+        && (/linux/i.test(navigator.userAgent) || /linux/i.test(navigator.platform))
+      const isSerialPortOpenFailure = /failed to open serial port|could not open serial port|unable to open serial port/i.test(msg)
+      if (isLinux && isSerialPortOpenFailure) {
+        terminal.writeln(`\x1b[33mTip: ${t('flash.esp32.linux_permission_tip')}\x1b[0m`)
       }
       this.trackFlashError(error)
     },

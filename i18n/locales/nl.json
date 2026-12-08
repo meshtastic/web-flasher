@@ -79,7 +79,8 @@
       "complete": "Klaar",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Linux-gebruikers: als de seriële poort niet kan worden geopend, voeg uw account dan toe aan de groep dialout (sudo usermod -a -G dialout $USER). Meld u daarna af en weer aan, of start de browser opnieuw vanuit een sessie met het bijgewerkte groepslidmaatschap."
     },
     "uf2": {
       "enter_dfu_mode": "Enter (UF2) DFU Mode",

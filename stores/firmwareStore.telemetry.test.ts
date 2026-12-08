@@ -206,6 +206,36 @@ describe('flash funnel actions', () => {
   })
 })
 
+describe('Linux serial permission guidance', () => {
+  it('shows the translated tip only for serial port open failures on Linux', () => {
+    Object.assign(navigator, { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux x86_64' })
+    const store = useFirmwareStore()
+    const terminal = { writeln: vi.fn() } as any
+    store.trackFlashError = vi.fn()
+
+    store.handleError(new Error('Failed to open serial port'), terminal)
+
+    expect(terminal.writeln).toHaveBeenCalledWith(expect.stringContaining('flash.esp32.linux_permission_tip'))
+    expect(store.trackFlashError).toHaveBeenCalledOnce()
+  })
+
+  it('does not show the Linux tip for unrelated errors or other platforms', () => {
+    const store = useFirmwareStore()
+    const terminal = { writeln: vi.fn() } as any
+    store.trackFlashError = vi.fn()
+
+    Object.assign(navigator, { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux x86_64' })
+    store.handleError(new Error('Network request failed'), terminal)
+    expect(terminal.writeln).not.toHaveBeenCalledWith(expect.stringContaining('linux_permission_tip'))
+
+    terminal.writeln.mockClear()
+    Object.assign(navigator, { userAgent: 'Mozilla/5.0 (Windows NT 10.0)', platform: 'Win32' })
+    store.handleError(new Error('Failed to open serial port'), terminal)
+    expect(terminal.writeln).not.toHaveBeenCalledWith(expect.stringContaining('linux_permission_tip'))
+    expect(store.trackFlashError).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('esp32 flash outcome', () => {
   function espStore() {
     const store = useFirmwareStore()

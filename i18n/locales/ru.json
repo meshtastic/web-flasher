@@ -79,7 +79,8 @@
       "complete": "готово",
       "partition_app": "приложение",
       "partition_ota": "ota",
-      "partition_fs": "fs"
+      "partition_fs": "fs",
+      "linux_permission_tip": "Для пользователей Linux: если не удаётся открыть последовательный порт, добавьте свою учётную запись в группу dialout (sudo usermod -a -G dialout $USER). Затем выйдите из системы и войдите снова либо перезапустите браузер в сеансе с обновлённым членством в группе."
     },
     "uf2": {
       "enter_dfu_mode": "Войдите (UF2) DFU режим",

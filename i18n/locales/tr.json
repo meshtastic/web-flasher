@@ -79,7 +79,8 @@
       "complete": "tamamlandı",
       "partition_app": "uygulama",
       "partition_ota": "Kablosuz Güncelleme",
-      "partition_fs": "dosya sistemi"
+      "partition_fs": "dosya sistemi",
+      "linux_permission_tip": "Linux kullanıcıları: seri bağlantı noktası açılamıyorsa kullanıcı hesabınızı dialout grubuna ekleyin (sudo usermod -a -G dialout $USER). Ardından oturumu kapatıp yeniden açın veya güncellenmiş grup üyeliğine sahip bir oturumdan tarayıcıyı yeniden başlatın."
     },
     "uf2": {
       "enter_dfu_mode": "DFU Moduna (UF2) Gir",
