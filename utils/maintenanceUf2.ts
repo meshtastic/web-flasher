@@ -54,6 +54,74 @@ export function supportsOtafix(manifest: MaintenanceUf2Manifest | null, target?:
   return manifest.otafixSupportedTargets.includes(target.platformioTarget)
 }
 
+export interface InfoUf2 {
+  boardId: string | null
+  // First token after "UF2 Bootloader", e.g. "2.6.2" or "0.9.2-OTAFIX2.5"
+  bootloaderVersion: string | null
+}
+
+/**
+ * Reads the fields the upgrade needs from a UF2 drive's INFO_UF2.TXT. ghostfat.c
+ * writes `UF2 Bootloader <ver> ...`, `Model:`, `Board-ID:` lines, CRLF-separated.
+ */
+export function parseInfoUf2(text: string): InfoUf2 {
+  const lines = text.split(/\r?\n/).map(line => line.trim())
+  const valueAfter = (prefix: string) => {
+    const line = lines.find(l => l.toLowerCase().startsWith(prefix.toLowerCase()))
+    const value = line?.slice(prefix.length).trim()
+    return value || null
+  }
+  // The 0.4.x line carries its version on a `Ver:` line instead.
+  const version = valueAfter('UF2 Bootloader') ?? valueAfter('Ver:')
+  return {
+    boardId: valueAfter('Board-ID:'),
+    bootloaderVersion: version?.split(/\s+/)[0] ?? null,
+  }
+}
+
+export interface OtafixImage {
+  fileName: string
+  sha256: string
+  url: string
+  // Set when a targetOverrides build was chosen from the selected target, not the Board-ID alone
+  overrideTarget: string | null
+}
+
+/** Release asset name, the same convention the api and the apps derive. */
+export function otafixAssetFileName(otafixBoardSlug: string, releaseTag: string): string {
+  return `update-${otafixBoardSlug}_bootloader-${releaseTag}_nosd.uf2`
+}
+
+/**
+ * The bootloader image for the Board-ID the drive reported, or null, which
+ * refuses the upgrade: a bootloader built for other hardware is unrecoverable
+ * without SWD. A targetOverrides entry for the selected target wins, since some
+ * boards report a sibling's Board-ID but take their own build.
+ */
+export function otafixImageForBoardId(
+  manifest: MaintenanceUf2Manifest | null,
+  boardId: string,
+  platformioTarget?: string | null,
+): OtafixImage | null {
+  const tag = manifest?.otafixReleaseTag
+  const rows = manifest?.otafixByBoardId
+  const id = boardId.trim()
+  // The Board-ID is read off a drive, so it must not resolve inherited keys like `constructor`.
+  if (!tag || !rows || !Object.hasOwn(rows, id)) return null
+  const row = rows[id]!
+  const overrideKey = platformioTarget
+    ? Object.keys(row.targetOverrides ?? {}).find(k => k.toLowerCase() === platformioTarget.toLowerCase())
+    : undefined
+  const entry = overrideKey ? row.targetOverrides![overrideKey]! : row
+  const fileName = otafixAssetFileName(entry.otafixBoardSlug, tag)
+  return {
+    fileName,
+    sha256: entry.sha256,
+    url: createUrl(`api/resource/maintenanceUf2/otafix/${fileName}`),
+    overrideTarget: overrideKey ?? null,
+  }
+}
+
 export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')

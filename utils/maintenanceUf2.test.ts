@@ -5,7 +5,9 @@ import {
   bootloaderEraseAssetUrl,
   fetchMaintenanceUf2Manifest,
   fetchVerifiedUf2,
+  otafixImageForBoardId,
   otafixReleasePageUrl,
+  parseInfoUf2,
   sha256Hex,
   supportsOtafix,
 } from './maintenanceUf2'
@@ -126,5 +128,73 @@ describe('fetchVerifiedUf2', () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }))
     await expect(fetchVerifiedUf2('https://example.invalid/erase.uf2', '00'.repeat(32)))
       .rejects.toThrow(/HTTP 404/)
+  })
+})
+
+// Layout from nRF52_Bootloader src/usb/uf2/ghostfat.c: INFO_UF2_TEXT, then the SoftDevice line uf2_init() appends.
+const INFO_UF2 = 'UF2 Bootloader 2.6.2 lib/nrfx (v2.0.0) lib/tinyusb (0.18.0) s140 6.1.1\r\n'
+  + 'Model: Seeed Wio Tracker L1\r\n'
+  + 'Board-ID: TRACKER L1\r\n'
+  + 'Date: Dec  1 2026\r\n'
+  + 'Factory-Erase: UF2 family 0x4D455348\r\n'
+  + 'SoftDevice: S140 6.1.1\r\n'
+
+describe('parseInfoUf2', () => {
+  it('reads the Board-ID, spaces included, and the version token alone', () => {
+    expect(parseInfoUf2(INFO_UF2)).toEqual({ boardId: 'TRACKER L1', bootloaderVersion: '2.6.2' })
+  })
+
+  it('falls back to the Ver: line the 0.4.x bootloaders write', () => {
+    expect(parseInfoUf2('Ver: 0.4.1\r\nBoard-ID: nRF52840-Feather\r\n').bootloaderVersion).toBe('0.4.1')
+  })
+
+  it('has no Board-ID when the drive is not a UF2 bootloader', () => {
+    expect(parseInfoUf2('hello\r\n').boardId).toBeNull()
+  })
+})
+
+describe('otafixImageForBoardId', () => {
+  // Rows as in api data/maintenanceUf2.json at 2.6.2.
+  const manifest: MaintenanceUf2Manifest = {
+    ...MANIFEST,
+    otafixReleaseTag: '2.6.2',
+    otafixByBoardId: {
+      'TRACKER L1': {
+        otafixBoardSlug: 'wio_tracker_l1',
+        sha256: 'd29c5f7028fca6b76f6df05036ad472cc21ff2a8b1c42ff097c28ff5d0e2c8c0',
+        targetOverrides: {
+          seeed_wio_tracker_L1_Pro_1W: {
+            otafixBoardSlug: 'wio_tracker_l1_pro_1w',
+            sha256: 'e33e4c8e27ebd0bd0430cb8ec1a139b936e7c6f9b20b4f11a9d527cec4c2e6fe',
+          },
+        },
+      },
+    },
+  }
+
+  it('names the release asset the api serves for the reported Board-ID', () => {
+    expect(otafixImageForBoardId(manifest, 'TRACKER L1', 'seeed_wio_tracker_L1')).toEqual({
+      fileName: 'update-wio_tracker_l1_bootloader-2.6.2_nosd.uf2',
+      sha256: 'd29c5f7028fca6b76f6df05036ad472cc21ff2a8b1c42ff097c28ff5d0e2c8c0',
+      url: 'https://api.meshtastic.org/resource/maintenanceUf2/otafix/update-wio_tracker_l1_bootloader-2.6.2_nosd.uf2',
+      overrideTarget: null,
+    })
+  })
+
+  it('takes the target override when the selected board has its own build', () => {
+    expect(otafixImageForBoardId(manifest, 'TRACKER L1', 'seeed_wio_tracker_l1_pro_1w')?.fileName)
+      .toBe('update-wio_tracker_l1_pro_1w_bootloader-2.6.2_nosd.uf2')
+    expect(otafixImageForBoardId(manifest, 'TRACKER L1', 'seeed_wio_tracker_l1_pro_1w')?.overrideTarget)
+      .toBe('seeed_wio_tracker_L1_Pro_1W')
+  })
+
+  it('refuses a Board-ID the manifest does not list', () => {
+    expect(otafixImageForBoardId(manifest, 'TRACKER L2', 'seeed_wio_tracker_L1')).toBeNull()
+    expect(otafixImageForBoardId(null, 'TRACKER L1')).toBeNull()
+  })
+
+  it('refuses a Board-ID that only matches an inherited object key', () => {
+    expect(otafixImageForBoardId(manifest, 'constructor')).toBeNull()
+    expect(otafixImageForBoardId(manifest, '__proto__')).toBeNull()
   })
 })

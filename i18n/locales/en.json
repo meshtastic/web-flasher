@@ -143,7 +143,25 @@
     "bootloader": {
       "update_available": "Meshtastic nRF52 Bootloader {tag} is the current release for this board. A newer bootloader makes Bluetooth updates faster and more reliable. The first line of INFO_UF2.TXT on the DFU drive shows the version you have.",
       "update_guide": "Update guide",
-      "release_page": "Release"
+      "release_page": "Release",
+      "update_button": "Update bootloader",
+      "picker_unsupported": "Installing the bootloader from here needs a desktop Chrome or Edge. Follow the update guide instead.",
+      "step_dfu": "1. Put the device in DFU mode with the Enter DFU Mode button below, or double-press reset. A drive appears on your computer.",
+      "step_pick": "2. Select that drive. The flasher reads its INFO_UF2.TXT to find the right bootloader for your board.",
+      "select_drive": "Select DFU drive",
+      "recognized": "Board {boardId} recognized. Installed: {installed}. This installs {fileName}.",
+      "override_note": "That is the build for {board}, the board selected above. If that isn't your board, select the right one before installing.",
+      "already_current": "Board {boardId} already runs bootloader {tag}. Nothing to install.",
+      "unknown_version": "unknown",
+      "install": "Install bootloader",
+      "installing": "Downloading, verifying and writing the bootloader. Don't unplug the device.",
+      "sent": "Sent to the device. It installs the bootloader and restarts by itself, so the drive disappears. To confirm, enter DFU mode again and select the drive: it should report {tag}. If the device comes back as the drive on its own, install the firmware again afterwards.",
+      "not_uf2_drive": "That folder has no INFO_UF2.TXT, so it is not a UF2 bootloader drive. Select the drive the device mounts in DFU mode.",
+      "no_board_id": "INFO_UF2.TXT has no Board-ID line, so the board can't be identified safely. Nothing was written.",
+      "unknown_board": "No Meshtastic nRF52 Bootloader is published for board {boardId}. Nothing was written.",
+      "read_failed": "Couldn't read the drive. Select the drive the device mounts in DFU mode.",
+      "download_failed": "Couldn't download the bootloader, or it failed its checksum. Nothing was written. Try again later.",
+      "write_failed": "Writing the file to the drive failed, so the bootloader is unchanged. Enter DFU mode, select the drive and try again."
     }
   },
   "buttons": {
