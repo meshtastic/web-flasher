@@ -80,7 +80,7 @@
       "partition_app": "aplikacja",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Użytkownicy Linuksa: jeśli nie można otworzyć portu szeregowego, dodaj swoje konto do grupy dialout (sudo usermod -a -G dialout $USER). Następnie wyloguj się i zaloguj ponownie albo uruchom ponownie przeglądarkę w sesji z uaktualnionym członkostwem w grupie."
+      "linux_permission_tip": "Użytkownicy Linuksa: sprawdź grupę urządzenia szeregowego poleceniem `ls -l /dev/ttyUSB0` (użyj ścieżki swojego urządzenia). Dodaj konto do grupy widocznej w czwartej kolumnie, a następnie wyloguj się i zaloguj ponownie albo uruchom przeglądarkę ponownie w sesji z aktualnym członkostwem grupy."
     },
     "uf2": {
       "enter_dfu_mode": "Wejdź w tryb (UF2) DFU",

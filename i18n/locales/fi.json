@@ -80,7 +80,7 @@
       "partition_app": "sovellus",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Linux-käyttäjät: jos sarjaporttia ei voi avata, lisää käyttäjätilisi dialout-ryhmään (sudo usermod -a -G dialout $USER). Kirjaudu sitten ulos ja takaisin sisään tai käynnistä selain uudelleen istunnossa, jossa ryhmäjäsenyys on päivitetty."
+      "linux_permission_tip": "Linux-käyttäjät: tarkista sarjalaitteen ryhmä komennolla `ls -l /dev/ttyUSB0` (käytä laitteen polkua). Lisää tilisi neljännessä sarakkeessa näkyvään ryhmään ja kirjaudu sitten ulos ja takaisin sisään tai käynnistä selain uudelleen päivitetyn ryhmäjäsenyyden sisältävässä istunnossa."
     },
     "uf2": {
       "enter_dfu_mode": "Syötä (UF2) DFU-tila",

@@ -80,7 +80,7 @@
       "partition_app": "app",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Linux-användare: om serieporten inte kan öppnas lägger du till ditt användarkonto i gruppen dialout (sudo usermod -a -G dialout $USER). Logga sedan ut och in igen eller starta om webbläsaren från en session med det uppdaterade gruppmedlemskapet."
+      "linux_permission_tip": "Linux-användare: kontrollera serieenhetens grupp med `ls -l /dev/ttyUSB0` (använd enhetens sökväg). Lägg till ditt konto i gruppen i den fjärde kolumnen och logga sedan ut och in igen, eller starta om webbläsaren från en session med uppdaterat gruppmedlemskap."
     },
     "uf2": {
       "enter_dfu_mode": "Starta (UF2) DFU-läge",

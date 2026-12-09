@@ -80,7 +80,7 @@
       "partition_app": "app",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Usuaris de Linux: si no es pot obrir el port sèrie, afegiu el vostre compte d'usuari al grup dialout (sudo usermod -a -G dialout $USER). Després, tanqueu la sessió i torneu-hi a entrar, o reinicieu el navegador des d'una sessió amb la pertinença al grup actualitzada."
+      "linux_permission_tip": "Usuaris de Linux: comproveu el grup del dispositiu sèrie amb `ls -l /dev/ttyUSB0` (feu servir la ruta del vostre dispositiu). Afegiu el vostre compte al grup de la quarta columna i tanqueu la sessió i torneu-hi a entrar, o reinicieu el navegador des d’una sessió amb el grup actualitzat."
     },
     "uf2": {
       "enter_dfu_mode": "Enter (UF2) DFU Mode",

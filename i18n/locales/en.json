@@ -108,7 +108,7 @@
       "partition_app": "app",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Linux users: If the serial port cannot be opened, add your user account to the dialout group (sudo usermod -a -G dialout $USER). Then log out and back in, or restart the browser from a session with the updated group membership."
+      "linux_permission_tip": "Linux users: Check the serial device group with `ls -l /dev/ttyUSB0` (use your device path). Add your account to the group shown in the fourth column, then log out and back in or restart the browser from a session with updated group membership."
     },
     "uf2": {
       "enter_dfu_mode": "Enter (UF2) DFU Mode",

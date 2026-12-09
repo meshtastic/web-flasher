@@ -80,7 +80,7 @@
       "partition_app": "aplikace",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Uživatelé Linuxu: pokud nelze otevřít sériový port, přidejte svůj účet do skupiny dialout (sudo usermod -a -G dialout $USER). Poté se odhlaste a znovu přihlaste nebo restartujte prohlížeč v relaci s aktualizovaným členstvím ve skupině."
+      "linux_permission_tip": "Uživatelé Linuxu: skupinu sériového zařízení zjistíte příkazem `ls -l /dev/ttyUSB0` (použijte cestu svého zařízení). Přidejte účet do skupiny ve čtvrtém sloupci a poté se odhlaste a znovu přihlaste nebo restartujte prohlížeč v relaci s aktualizovaným členstvím."
     },
     "uf2": {
       "enter_dfu_mode": "Vstup do režimu DFU (UF2)",

@@ -80,7 +80,7 @@
       "partition_app": "rakendus",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Linuxi kasutajad: kui jadaporti ei saa avada, lisage oma kasutajakonto gruppi dialout (sudo usermod -a -G dialout $USER). Seejärel logige välja ja uuesti sisse või taaskäivitage brauser seansis, kus grupikuuluvus on uuendatud."
+      "linux_permission_tip": "Linuxi kasutajad: kontrollige jadaseadme gruppi käsuga `ls -l /dev/ttyUSB0` (kasutage oma seadme teed). Lisage konto neljandas veerus näidatud gruppi ning logige seejärel välja ja uuesti sisse või taaskäivitage brauser uuendatud grupikuuluvusega seansis."
     },
     "uf2": {
       "enter_dfu_mode": "Mine (UF2) DFU režiimi",

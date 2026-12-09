@@ -80,7 +80,7 @@
       "partition_app": "App",
       "partition_ota": "ota",
       "partition_fs": "fs",
-      "linux_permission_tip": "Linux-Nutzer: Wenn sich der serielle Anschluss nicht öffnen lässt, fügen Sie Ihr Benutzerkonto zur Gruppe dialout hinzu (sudo usermod -a -G dialout $USER). Melden Sie sich anschließend ab und wieder an oder starten Sie den Browser in einer Sitzung mit der aktualisierten Gruppenmitgliedschaft neu."
+      "linux_permission_tip": "Linux-Nutzer: Prüfen Sie die Gruppe des seriellen Geräts mit `ls -l /dev/ttyUSB0` (verwenden Sie den Gerätepfad). Fügen Sie Ihr Konto der Gruppe in der vierten Spalte hinzu und melden Sie sich anschließend ab und wieder an oder starten Sie den Browser in einer Sitzung mit aktualisierter Gruppenmitgliedschaft neu."
     },
     "uf2": {
       "enter_dfu_mode": "In den (UF2) DFU Modus wechseln",
