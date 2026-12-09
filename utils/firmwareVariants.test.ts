@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   canChooseMui,
+  isMissingFromRelease,
   pinnedMui,
   resolveSelectedVariant,
   resolveVariants,
@@ -15,6 +16,7 @@ const V281 = new Set([
   't-deck-tft',
   'unphone',
   'heltec-v4-r8-oled',
+  'heltec-v4-r8-tft',
   'seeed_wio_tracker_L2-tft',
   'elecrow-adv-35-tft',
   't-echo',
@@ -37,6 +39,7 @@ describe('variantBoard', () => {
     // Crowpanel: asking for its MUI build must not produce -tft-tft.
     expect(variantBoard('elecrow-adv-35-tft', 'mui')).toBe('elecrow-adv-35-tft')
     expect(variantBoard('heltec-mesh-pocket-5000-inkhud', 'inkhud')).toBe('heltec-mesh-pocket-5000-inkhud')
+    expect(variantBoard('heltec-v4-r8-oled', 'mui')).toBe('heltec-v4-r8-tft')
   })
 })
 
@@ -58,7 +61,19 @@ describe('resolveVariants', () => {
 
   it('reports stock only when the -tft build is absent', () => {
     expect(resolveVariants('unphone', V281)).toEqual({ stock: true, mui: false, inkhud: false, unknown: false })
-    expect(resolveVariants('heltec-v4-r8-oled', V281)).toEqual({ stock: true, mui: false, inkhud: false, unknown: false })
+  })
+
+  it('resolves the Heltec V4 R8 OLED and TFT env names separately', () => {
+    expect(resolveVariants('heltec-v4-r8-oled', V281)).toEqual({ stock: true, mui: true, inkhud: false, unknown: false })
+  })
+
+  it('does not substitute a TFT-only build for the Heltec V4 R8 OLED target', () => {
+    expect(resolveVariants('heltec-v4-r8-oled', new Set(['heltec-v4-r8-tft']))).toEqual({
+      stock: false,
+      mui: false,
+      inkhud: false,
+      unknown: false,
+    })
   })
 
   it('reports nothing built for a board missing from the release', () => {
@@ -172,5 +187,21 @@ describe('resolveSelectedVariant', () => {
       availability: resolveVariants('t-deck', undefined),
       shouldInstallMui: true,
     }))).toBe('mui')
+  })
+})
+
+describe('isMissingFromRelease', () => {
+  it('is true when the board list is known and holds no build of the board', () => {
+    expect(isMissingFromRelease(resolveVariants('rak_wismesh_pocket', V281))).toBe(true)
+  })
+
+  it('is false when any variant was built', () => {
+    expect(isMissingFromRelease(resolveVariants('t-deck', V281))).toBe(false)
+    expect(isMissingFromRelease(resolveVariants('seeed_wio_tracker_L2', V281))).toBe(false)
+    expect(isMissingFromRelease(resolveVariants('t-echo-inkhud', V281))).toBe(false)
+  })
+
+  it('is false while there is no board list to consult', () => {
+    expect(isMissingFromRelease(resolveVariants('rak_wismesh_pocket', undefined))).toBe(false)
   })
 })

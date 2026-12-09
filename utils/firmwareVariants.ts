@@ -24,6 +24,9 @@ const VARIANT_SUFFIX: Record<FirmwareVariant, string> = {
  * yield that same board rather than `-tft-tft`.
  */
 export function variantBoard(pioTarget: string, variant: FirmwareVariant): string {
+  if (pioTarget === 'heltec-v4-r8-oled' && variant === 'mui') {
+    return 'heltec-v4-r8-tft'
+  }
   const suffix = VARIANT_SUFFIX[variant]
   if (!suffix || pioTarget.endsWith(suffix)) return pioTarget
   return `${pioTarget}${suffix}`
@@ -66,6 +69,12 @@ export function resolveVariants(
   boards: ReadonlySet<string> | undefined,
 ): VariantAvailability {
   if (!boards) return NOTHING_KNOWN
+
+  if (pioTarget === 'heltec-v4-r8-oled') {
+    const stock = boards.has(pioTarget)
+    const mui = stock && boards.has('heltec-v4-r8-tft')
+    return { stock, mui, inkhud: false, unknown: false }
+  }
 
   // An env that names its own variant is that variant, so looking up all three
   // names would find the same board twice and report a choice that isn't there.
@@ -133,4 +142,14 @@ export function resolveSelectedVariant(opts: {
   if (wantsMui) return 'mui'
   if (shouldInstallInkHud && hasInkHud) return 'inkhud'
   return 'stock'
+}
+
+/**
+ * Whether the release's board list is known and holds no build of the board.
+ * `unknown` (no manifest, or one still loading) is not "missing": reporting it
+ * as such would tell the user a board is absent from a release that may carry it.
+ */
+export function isMissingFromRelease(availability: VariantAvailability): boolean {
+  if (availability.unknown) return false
+  return !availability.stock && !availability.mui && !availability.inkhud
 }
