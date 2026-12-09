@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { DeviceHardware } from '~/types/api'
-import { shouldAutoSelectMui, useDeviceStore } from './deviceStore'
+import { detectTarget, shouldAutoSelectMui, useDeviceStore } from './deviceStore'
 
 // The store module reads window.location at import time (createUrl).
 // vi.hoisted runs before the imports above are evaluated.
@@ -37,6 +37,33 @@ describe('shouldAutoSelectMui', () => {
       platformioTarget: 't-deck',
       hasMui: true,
     }))).toBe(true)
+  })
+})
+
+// Boards and hardware models from api.meshtastic.org's deviceHardware; envs from firmware's variants.
+describe('detectTarget', () => {
+  const wisblock = makeTarget({ hwModel: 9, platformioTarget: 'rak4631', displayName: 'RAK WisBlock 4631' })
+  const pocket = makeTarget({ hwModel: 9, platformioTarget: 'rak_wismesh_pocket', displayName: 'RAK WisMesh Pocket V3' })
+  const meshPocket10000 = makeTarget({ hwModel: 94, platformioTarget: 'heltec-mesh-pocket-10000' })
+  const meshPocket5000 = makeTarget({ hwModel: 94, platformioTarget: 'heltec-mesh-pocket-5000' })
+  const elecrow43 = makeTarget({ hwModel: 97, platformioTarget: 'elecrow-adv1-43-50-70-tft' })
+  const elecrow35 = makeTarget({ hwModel: 97, platformioTarget: 'elecrow-adv-35-tft' })
+  const targets = [wisblock, pocket, meshPocket10000, meshPocket5000, elecrow43, elecrow35]
+
+  it('picks the board the env names over the first board with its hardware model', () => {
+    expect(detectTarget(targets, 'rak_wismesh_pocket', 9)).toBe(pocket)
+  })
+
+  it('names a board by the env without its display variant suffix', () => {
+    expect(detectTarget(targets, 'heltec-mesh-pocket-5000-inkhud', 94)).toBe(meshPocket5000)
+  })
+
+  it('matches a board whose own name ends in a display suffix', () => {
+    expect(detectTarget(targets, 'elecrow-adv-35-tft', 97)).toBe(elecrow35)
+  })
+
+  it('falls back to the hardware model when the firmware reports no env', () => {
+    expect(detectTarget(targets, undefined, 94)).toBe(meshPocket10000)
   })
 })
 
