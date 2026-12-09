@@ -662,6 +662,14 @@ export const useFirmwareStore = defineStore('firmware', {
       console.error('Error flashing:', error)
       terminal.writeln('')
       terminal.writeln(`\x1b[38;5;9m${error}\x1b[0m`)
+      const msg = error?.message || String(error)
+      const isLinux = typeof navigator !== 'undefined'
+        && !/CrOS/i.test(navigator.userAgent)
+        && (/linux/i.test(navigator.userAgent) || /linux/i.test(navigator.platform))
+      const isSerialPortOpenFailure = /failed to open serial port|could not open serial port|unable to open serial port/i.test(msg)
+      if (isLinux && isSerialPortOpenFailure) {
+        terminal.writeln(`\x1b[33m${t('flash.esp32.linux_permission_tip')}\x1b[0m`)
+      }
       this.trackFlashError(error)
     },
     /**
