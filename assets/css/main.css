@@ -918,3 +918,9 @@
     box-shadow: 0 0 15px var(--accent-glow);
   }
 }
+html.page-hidden *,
+html.page-hidden *::before,
+html.page-hidden *::after {
+  animation-play-state: paused !important;
+}
+

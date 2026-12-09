@@ -286,8 +286,19 @@ import { useEventMode } from '~/composables/useEventMode'
 import { resolveDeviceQuery } from '~/utils/deviceQuery'
 import SurveyBanner from '~/components/survey/SurveyBanner.vue'
 import SurveyView from '~/components/survey/SurveyView.vue'
+import { bindDocumentVisibility } from '~/utils/documentVisibility'
 
 const { t } = useI18n()
+
+let unbindDocumentVisibility
+
+onMounted(() => {
+  unbindDocumentVisibility = bindDocumentVisibility(document)
+})
+
+onUnmounted(() => {
+  unbindDocumentVisibility?.()
+})
 const config = useRuntimeConfig()
 
 /**

@@ -206,7 +206,7 @@
     >
       <FolderOpen
         class="h-4 w-4"
-        :class="{ 'animate-bounce text-meshtastic': (store.couldntFetchFirmwareApi && canSelectFirmware && !nightlyOnly) }"
+        :class="{ 'text-meshtastic': (store.couldntFetchFirmwareApi && canSelectFirmware && !nightlyOnly) }"
       />
     </button>
     <div
