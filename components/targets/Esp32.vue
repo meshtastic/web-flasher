@@ -211,6 +211,7 @@ import ReleaseNotes from './ReleaseNotes.vue'
 
 const { t } = useI18n()
 
+type Esp32Target = NonNullable<ReturnType<typeof useDeviceStore>['$state']['selectedTarget']>
 const deviceStore = useDeviceStore()
 const firmwareStore = useFirmwareStore()
 
@@ -253,8 +254,7 @@ const startOver = () => {
 }
 
 const flash = async () => {
-  const selectedTarget = deviceStore.$state.selectedTarget
-  if (!selectedTarget) {
+  if (!deviceStore.$state.selectedTarget) {
     console.error('No target selected')
     return
   }
@@ -264,12 +264,20 @@ const flash = async () => {
   const serialPort = await firmwareStore.requestEspPort()
   if (!serialPort) return
 
+  // Auto-detection can update the target while the browser's port picker is open.
+  // Read it after the picker so the partition scheme and flash path use the same target.
+  const selectedTarget = deviceStore.$state.selectedTarget
+  if (!selectedTarget) {
+    console.error('No target selected')
+    return
+  }
+
   firmwareStore.$state.partitionScheme = selectedTarget.partitionScheme
   if (firmwareStore.$state.shouldCleanInstall) {
-    await cleanInstallEsp32(serialPort)
+    await cleanInstallEsp32(serialPort, selectedTarget)
   }
   else {
-    await updateEsp32(serialPort)
+    await updateEsp32(serialPort, selectedTarget)
   }
 }
 
@@ -359,12 +367,7 @@ const targetBoard = computed(() => deviceStore.selectedTargetBoard)
 
 const targetPrefix = computed(() => `${targetBoard.value}-${firmwareStore.firmwareVersion}`)
 
-const cleanInstallEsp32 = async (serialPort: SerialPort) => {
-  const selectedTarget = deviceStore.$state.selectedTarget
-  if (!selectedTarget) {
-    console.error('No target selected')
-    return
-  }
+const cleanInstallEsp32 = async (serialPort: SerialPort, selectedTarget: Esp32Target) => {
   if (firmwareStore.hasFirmwareFile && !firmwareStore.isZipFile) {
     useToastStore().error(t('firmware.title'), t('firmware.instructions'))
     return
@@ -417,13 +420,7 @@ const littleFsFileName = computed(() => {
   return `${prefix}-${littleFsInfix}.bin`
 })
 
-const updateEsp32 = async (serialPort: SerialPort) => {
-  const selectedTarget = deviceStore.$state.selectedTarget
-  if (!selectedTarget) {
-    console.error('No target selected')
-    return
-  }
-
+const updateEsp32 = async (serialPort: SerialPort, selectedTarget: Esp32Target) => {
   // Try to load the target-specific manifest for the selected variant
   if (firmwareStore.$state.releaseManifest && targetBoard.value) {
     await firmwareStore.loadTargetManifest(targetBoard.value)
