@@ -238,9 +238,11 @@ describe('esp32 flash outcome', () => {
     const serialPort = { ondisconnect: null, open: vi.fn(), close: vi.fn() } as unknown as SerialPort
     const requestPort = vi.mocked(navigator.serial.requestPort)
     requestPort.mockClear()
-    await store.updateEspFlash(heltecV3, serialPort)
+    store.trackFlashStart(heltecV3, { method: 'esptool', cleanInstall: false })
+    await store.updateEspFlash(heltecV3, serialPort, true)
 
     expect(requestPort).not.toHaveBeenCalled()
+    expect(actionsNamed('flash_start')).toHaveLength(1)
     expect(actionsNamed('flash_success')).toHaveLength(1)
     expect(actionsNamed('firmware_flash')).toHaveLength(1)
     expect(actionNamed('flash_success')).toMatchObject({

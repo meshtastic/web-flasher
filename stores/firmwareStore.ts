@@ -630,9 +630,9 @@ export const useFirmwareStore = defineStore('firmware', {
         return undefined
       }
     },
-    async updateEspFlashLegacy(fileName: string, selectedTarget: DeviceHardware, serialPort?: SerialPort) {
+    async updateEspFlashLegacy(fileName: string, selectedTarget: DeviceHardware, serialPort?: SerialPort, flashStartTracked = false) {
       const terminal = await openTerminal()
-      this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: false })
+      if (!flashStartTracked) this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: false })
 
       try {
         console.log(`Legacy update flash: ${fileName} at offset 0x10000`)
@@ -825,13 +825,13 @@ export const useFirmwareStore = defineStore('firmware', {
      * Uses the manifest's files[] array with part_name to determine file names
      * Uses the manifest's part[] array to determine partition offsets
      */
-    async updateEspFlash(selectedTarget: DeviceHardware, serialPort?: SerialPort) {
+    async updateEspFlash(selectedTarget: DeviceHardware, serialPort?: SerialPort, flashStartTracked = false) {
       if (!this.manifest) {
         throw new Error('Cannot use manifest-driven flash without a loaded manifest')
       }
 
       const terminal = await openTerminal()
-      this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: false })
+      if (!flashStartTracked) this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: false })
 
       try {
         const filesToFlash: Array<{ data: string, address: number }> = []
@@ -917,13 +917,13 @@ export const useFirmwareStore = defineStore('firmware', {
      * Uses the manifest's part[] array to determine partition offsets
      * Preserves .factory.bin convention for the combined binary
      */
-    async cleanInstallEspFlash(selectedTarget: DeviceHardware, serialPort?: SerialPort) {
+    async cleanInstallEspFlash(selectedTarget: DeviceHardware, serialPort?: SerialPort, flashStartTracked = false) {
       if (!this.manifest) {
         throw new Error('Cannot use manifest-driven flash without a loaded manifest')
       }
 
       const terminal = await openTerminal()
-      this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: true })
+      if (!flashStartTracked) this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: true })
 
       try {
         const filesToFlash: Array<{ data: string, address: number }> = []
@@ -1136,9 +1136,9 @@ export const useFirmwareStore = defineStore('firmware', {
         })
       }
     },
-    async cleanInstallEspFlashLegacy(fileName: string, otaFileName: string, littleFsFileName: string, selectedTarget: DeviceHardware, serialPort?: SerialPort) {
+    async cleanInstallEspFlashLegacy(fileName: string, otaFileName: string, littleFsFileName: string, selectedTarget: DeviceHardware, serialPort?: SerialPort, flashStartTracked = false) {
       const terminal = await openTerminal()
-      this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: true })
+      if (!flashStartTracked) this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: true })
 
       try {
         if (this.selectedFile && !this.isZipFile) {
