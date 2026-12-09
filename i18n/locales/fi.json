@@ -79,8 +79,7 @@
       "complete": "valmis",
       "partition_app": "sovellus",
       "partition_ota": "ota",
-      "partition_fs": "fs",
-      "linux_permission_tip": "Linux-käyttäjät: tarkista sarjalaitteen ryhmä komennolla `ls -l /dev/ttyUSB0` (käytä laitteen polkua). Lisää tilisi neljännessä sarakkeessa näkyvään ryhmään ja kirjaudu sitten ulos ja takaisin sisään tai käynnistä selain uudelleen päivitetyn ryhmäjäsenyyden sisältävässä istunnossa."
+      "partition_fs": "fs"
     },
     "uf2": {
       "enter_dfu_mode": "Syötä (UF2) DFU-tila",

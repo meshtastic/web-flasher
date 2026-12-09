@@ -79,8 +79,7 @@
       "complete": "complete",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs",
-      "linux_permission_tip": "Usuaris de Linux: comproveu el grup del dispositiu sèrie amb `ls -l /dev/ttyUSB0` (feu servir la ruta del vostre dispositiu). Afegiu el vostre compte al grup de la quarta columna i tanqueu la sessió i torneu-hi a entrar, o reinicieu el navegador des d’una sessió amb el grup actualitzat."
+      "partition_fs": "fs"
     },
     "uf2": {
       "enter_dfu_mode": "Enter (UF2) DFU Mode",

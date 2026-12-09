@@ -76,8 +76,7 @@
       "complete": "完成",
       "partition_app": "应用",
       "partition_ota": "OTA（空中升级）",
-      "partition_fs": "文件系统",
-      "linux_permission_tip": "Linux 用户：使用 `ls -l /dev/ttyUSB0` 检查串口设备所属组（请替换为实际设备路径）。将你的帐户加入第四列显示的组，然后注销并重新登录，或在组成员身份已更新的会话中重启浏览器。"
+      "partition_fs": "文件系统"
     },
     "uf2": {
       "enter_dfu_mode": "进入 (UF2) DFU 模式",

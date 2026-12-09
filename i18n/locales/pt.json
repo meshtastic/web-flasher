@@ -79,8 +79,7 @@
       "complete": "completo",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs",
-      "linux_permission_tip": "Usuários do Linux: verifiquem o grupo do dispositivo serial com `ls -l /dev/ttyUSB0` (usem o caminho do dispositivo). Adicionem a conta ao grupo indicado na quarta coluna e depois saiam e entrem novamente, ou reiniciem o navegador em uma sessão com os grupos atualizados."
+      "partition_fs": "fs"
     },
     "uf2": {
       "enter_dfu_mode": "Entrar no modo (UF2) DFU",

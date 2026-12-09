@@ -79,8 +79,7 @@
       "complete": "Klaar",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fs",
-      "linux_permission_tip": "Linux-gebruikers: controleer de groep van het seriële apparaat met `ls -l /dev/ttyUSB0` (gebruik het pad van uw apparaat). Voeg uw account toe aan de groep in de vierde kolom en meld u daarna af en weer aan, of start de browser opnieuw vanuit een sessie met bijgewerkte groepsrechten."
+      "partition_fs": "fs"
     },
     "uf2": {
       "enter_dfu_mode": "Enter (UF2) DFU Mode",

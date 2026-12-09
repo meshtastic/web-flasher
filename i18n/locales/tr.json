@@ -79,8 +79,7 @@
       "complete": "tamamlandı",
       "partition_app": "uygulama",
       "partition_ota": "Kablosuz Güncelleme",
-      "partition_fs": "dosya sistemi",
-      "linux_permission_tip": "Linux kullanıcıları: seri aygıtın grubunu `ls -l /dev/ttyUSB0` komutuyla kontrol edin (aygıt yolunuzu kullanın). Hesabınızı dördüncü sütunda görünen gruba ekleyin, ardından oturumu kapatıp yeniden açın veya güncel grup üyeliğine sahip bir oturumdan tarayıcıyı yeniden başlatın."
+      "partition_fs": "dosya sistemi"
     },
     "uf2": {
       "enter_dfu_mode": "DFU Moduna (UF2) Gir",

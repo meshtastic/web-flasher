@@ -79,8 +79,7 @@
       "complete": "zakończone",
       "partition_app": "aplikacja",
       "partition_ota": "ota",
-      "partition_fs": "fs",
-      "linux_permission_tip": "Użytkownicy Linuksa: sprawdź grupę urządzenia szeregowego poleceniem `ls -l /dev/ttyUSB0` (użyj ścieżki swojego urządzenia). Dodaj konto do grupy widocznej w czwartej kolumnie, a następnie wyloguj się i zaloguj ponownie albo uruchom przeglądarkę ponownie w sesji z aktualnym członkostwem grupy."
+      "partition_fs": "fs"
     },
     "uf2": {
       "enter_dfu_mode": "Wejdź w tryb (UF2) DFU",

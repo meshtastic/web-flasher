@@ -79,8 +79,7 @@
       "complete": "kész",
       "partition_app": "app",
       "partition_ota": "ota",
-      "partition_fs": "fájlrendszer",
-      "linux_permission_tip": "Linux-felhasználók: ellenőrizze a soros eszköz csoportját az `ls -l /dev/ttyUSB0` paranccsal (használja az eszköz elérési útját). Adja hozzá fiókját a negyedik oszlopban látható csoporthoz, majd jelentkezzen ki és vissza, vagy indítsa újra a böngészőt frissített csoporttagságú munkamenetből."
+      "partition_fs": "fájlrendszer"
     },
     "uf2": {
       "enter_dfu_mode": "Lépés DFU (UF2) módba",
