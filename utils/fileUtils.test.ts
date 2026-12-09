@@ -21,4 +21,12 @@ describe('probeReleaseBoards', () => {
     }))
     expect(await probeReleaseBoards(['rak4631', 'rak4631-tft'], urlOf)).toBeUndefined()
   })
+
+  it('keeps a confirmed board flashable when another board\'s request fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('-tft')) throw new TypeError('Failed to fetch')
+      return { ok: true }
+    }))
+    expect(await probeReleaseBoards(['t-deck', 't-deck-tft'], urlOf)).toEqual(new Set(['t-deck']))
+  })
 })

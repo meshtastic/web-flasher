@@ -10,8 +10,9 @@ export function downloadBlob(url: string, filename: string) {
 }
 
 /**
- * Which of a release's boards have a published file. Undefined when any request failed outright (offline,
- * or an origin the host's CORS refuses): a failed request says nothing about whether the file is there.
+ * Which of a release's boards have a published file. A request that failed outright (offline, or an origin
+ * the host's CORS refuses) says nothing about its file, so that board is left out, and the result is
+ * undefined only when no board was confirmed and some request failed.
  */
 export async function probeReleaseBoards(
   boards: string[],
@@ -27,8 +28,9 @@ export async function probeReleaseBoards(
       return undefined
     }
   }))
-  if (found.includes(undefined)) return undefined
-  return new Set(boards.filter((_, index) => found[index]))
+  const confirmed = new Set(boards.filter((_, index) => found[index]))
+  if (confirmed.size === 0 && found.includes(undefined)) return undefined
+  return confirmed
 }
 
 export function convertToBinaryString(bytes: Uint8Array) {
