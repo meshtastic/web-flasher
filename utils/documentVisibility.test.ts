@@ -5,31 +5,35 @@ describe('bindDocumentVisibility', () => {
   it('pauses animations while hidden and resumes them when visible', () => {
     const events = new EventTarget()
     const classes = new Set<string>()
-    const target = Object.assign(events, {
-      hidden: true,
+    let isHidden = true
+    const target = events as unknown as Document
+    Object.defineProperties(target, {
+      hidden: { get: () => isHidden },
       documentElement: {
-        classList: {
-          toggle: (className: string, enabled: boolean) => enabled ? classes.add(className) : classes.delete(className),
-          remove: (className: string) => classes.delete(className),
+        value: {
+          classList: {
+            toggle: (className: string, enabled: boolean) => enabled ? classes.add(className) : classes.delete(className),
+            remove: (className: string) => classes.delete(className),
+          },
         },
       },
-    }) as unknown as Document
+    })
 
     const unbind = bindDocumentVisibility(target)
     expect(classes.has('page-hidden')).toBe(true)
 
-    target.hidden = false
+    isHidden = false
     target.dispatchEvent(new Event('visibilitychange'))
     expect(classes.has('page-hidden')).toBe(false)
 
-    target.hidden = true
+    isHidden = true
     target.dispatchEvent(new Event('visibilitychange'))
     expect(classes.has('page-hidden')).toBe(true)
 
     unbind()
     expect(classes.has('page-hidden')).toBe(false)
 
-    target.hidden = true
+    isHidden = true
     target.dispatchEvent(new Event('visibilitychange'))
     expect(classes.has('page-hidden')).toBe(false)
   })
