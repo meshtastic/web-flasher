@@ -336,6 +336,7 @@ const { eventMode } = useEventMode()
   inset: -8px;
   background: radial-gradient(circle, var(--accent-glow), transparent 70%);
   border-radius: 50%;
+  opacity: 0.5;
   animation: logo-pulse 3s ease-in-out 2;
   will-change: transform, opacity;
   transform: translateZ(0);

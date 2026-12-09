@@ -920,7 +920,8 @@
 }
 html.page-hidden *,
 html.page-hidden *::before,
-html.page-hidden *::after {
+html.page-hidden *::after,
+html.page-hidden .konami-code .card-modern {
   animation-play-state: paused !important;
 }
 
