@@ -252,13 +252,24 @@ const startOver = () => {
   firmwareStore.$state.flashPercentDone = 0
 }
 
-const flash = () => {
-  firmwareStore.$state.partitionScheme = deviceStore.$state.selectedTarget.partitionScheme
+const flash = async () => {
+  const selectedTarget = deviceStore.$state.selectedTarget
+  if (!selectedTarget) {
+    console.error('No target selected')
+    return
+  }
+
+  // Ask for the serial port while this click still has transient user activation.
+  // Firmware and manifest downloads happen later in the flow.
+  const serialPort = await firmwareStore.requestEspPort()
+  if (!serialPort) return
+
+  firmwareStore.$state.partitionScheme = selectedTarget.partitionScheme
   if (firmwareStore.$state.shouldCleanInstall) {
-    cleanInstallEsp32()
+    await cleanInstallEsp32(serialPort)
   }
   else {
-    updateEsp32()
+    await updateEsp32(serialPort)
   }
 }
 
@@ -348,7 +359,7 @@ const targetBoard = computed(() => deviceStore.selectedTargetBoard)
 
 const targetPrefix = computed(() => `${targetBoard.value}-${firmwareStore.firmwareVersion}`)
 
-const cleanInstallEsp32 = async () => {
+const cleanInstallEsp32 = async (serialPort: SerialPort) => {
   const selectedTarget = deviceStore.$state.selectedTarget
   if (!selectedTarget) {
     console.error('No target selected')
@@ -372,7 +383,7 @@ const cleanInstallEsp32 = async () => {
   // Use manifest-driven flashing if manifest is available
   if (firmwareStore.$state.manifest) {
     console.log('Using manifest-driven clean install')
-    await firmwareStore.cleanInstallEspFlash(selectedTarget)
+    await firmwareStore.cleanInstallEspFlash(selectedTarget, serialPort)
   }
   else if (firmwareStore.isPrBuild) {
     // PR builds have no files on release.meshtastic.org for the legacy path
@@ -385,7 +396,7 @@ const cleanInstallEsp32 = async () => {
       : `firmware-${targetPrefix.value}.bin`
     const otaFile = selectedTarget.architecture === 'esp32-s3' ? 'bleota-s3.bin' : 'bleota.bin'
     console.log('Using legacy clean install:', firmwareFile, otaFile, littleFsFileName.value)
-    firmwareStore.cleanInstallEspFlashLegacy(firmwareFile, otaFile, littleFsFileName.value, selectedTarget)
+    firmwareStore.cleanInstallEspFlashLegacy(firmwareFile, otaFile, littleFsFileName.value, selectedTarget, serialPort)
   }
 }
 
@@ -406,7 +417,7 @@ const littleFsFileName = computed(() => {
   return `${prefix}-${littleFsInfix}.bin`
 })
 
-const updateEsp32 = async () => {
+const updateEsp32 = async (serialPort: SerialPort) => {
   const selectedTarget = deviceStore.$state.selectedTarget
   if (!selectedTarget) {
     console.error('No target selected')
@@ -421,7 +432,7 @@ const updateEsp32 = async () => {
   // Use manifest-driven flashing if manifest is available
   if (firmwareStore.$state.manifest) {
     console.log('Using manifest-driven update flash')
-    await firmwareStore.updateEspFlash(selectedTarget)
+    await firmwareStore.updateEspFlash(selectedTarget, serialPort)
   }
   else if (firmwareStore.isPrBuild) {
     // PR builds have no files on release.meshtastic.org for the legacy path
@@ -433,7 +444,7 @@ const updateEsp32 = async () => {
       ? `firmware-${targetPrefix.value}.bin`
       : `firmware-${targetPrefix.value}-update.bin`
     console.log('Using legacy update flash:', firmwareFile)
-    firmwareStore.updateEspFlashLegacy(firmwareFile, selectedTarget)
+    firmwareStore.updateEspFlashLegacy(firmwareFile, selectedTarget, serialPort)
   }
 }
 </script>

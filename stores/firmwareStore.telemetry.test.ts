@@ -207,6 +207,18 @@ describe('flash funnel actions', () => {
 })
 
 describe('esp32 flash outcome', () => {
+  it('requests the port synchronously before async flash preparation', async () => {
+    const store = useFirmwareStore()
+    const port = { ondisconnect: null, open: vi.fn(), close: vi.fn() } as unknown as SerialPort
+    const requestPort = vi.fn(async () => port)
+    navigator.serial.requestPort = requestPort
+
+    const portPromise = store.requestEspPort()
+
+    expect(requestPort).toHaveBeenCalledOnce()
+    await expect(portPromise).resolves.toBe(port)
+  })
+
   function espStore() {
     const store = useFirmwareStore()
     store.selectedFirmware = STABLE
@@ -223,8 +235,12 @@ describe('esp32 flash outcome', () => {
       options.reportProgress(1, 100, 100)
     })
 
-    await store.updateEspFlash(heltecV3)
+    const serialPort = { ondisconnect: null, open: vi.fn(), close: vi.fn() } as unknown as SerialPort
+    const requestPort = vi.mocked(navigator.serial.requestPort)
+    requestPort.mockClear()
+    await store.updateEspFlash(heltecV3, serialPort)
 
+    expect(requestPort).not.toHaveBeenCalled()
     expect(actionsNamed('flash_success')).toHaveLength(1)
     expect(actionsNamed('firmware_flash')).toHaveLength(1)
     expect(actionNamed('flash_success')).toMatchObject({

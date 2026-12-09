@@ -618,13 +618,25 @@ export const useFirmwareStore = defineStore('firmware', {
       this.probedBoards = undefined
       this.manifest = undefined
     },
-    async updateEspFlashLegacy(fileName: string, selectedTarget: DeviceHardware) {
+    async requestEspPort(): Promise<SerialPort | undefined> {
+      try {
+        // requestPort must be invoked directly from the user's click handler,
+        // before firmware downloads or manifest loading can expire activation.
+        return await navigator.serial.requestPort({})
+      }
+      catch (error) {
+        const terminal = await openTerminal()
+        this.handleError(error as Error, terminal)
+        return undefined
+      }
+    },
+    async updateEspFlashLegacy(fileName: string, selectedTarget: DeviceHardware, serialPort?: SerialPort) {
       const terminal = await openTerminal()
       this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: false })
 
       try {
         console.log(`Legacy update flash: ${fileName} at offset 0x10000`)
-        this.port = await navigator.serial.requestPort({})
+        this.port = serialPort ?? await navigator.serial.requestPort({})
         this.isConnected = true
         this.port.ondisconnect = () => {
           this.isConnected = false
@@ -813,7 +825,7 @@ export const useFirmwareStore = defineStore('firmware', {
      * Uses the manifest's files[] array with part_name to determine file names
      * Uses the manifest's part[] array to determine partition offsets
      */
-    async updateEspFlash(selectedTarget: DeviceHardware) {
+    async updateEspFlash(selectedTarget: DeviceHardware, serialPort?: SerialPort) {
       if (!this.manifest) {
         throw new Error('Cannot use manifest-driven flash without a loaded manifest')
       }
@@ -864,7 +876,7 @@ export const useFirmwareStore = defineStore('firmware', {
         }
         validateEspFlashWriteBounds(filesToFlash, this.partitionScheme)
 
-        this.port = await navigator.serial.requestPort({})
+        this.port = serialPort ?? await navigator.serial.requestPort({})
         this.isConnected = true
         this.port.ondisconnect = () => {
           this.isConnected = false
@@ -905,7 +917,7 @@ export const useFirmwareStore = defineStore('firmware', {
      * Uses the manifest's part[] array to determine partition offsets
      * Preserves .factory.bin convention for the combined binary
      */
-    async cleanInstallEspFlash(selectedTarget: DeviceHardware) {
+    async cleanInstallEspFlash(selectedTarget: DeviceHardware, serialPort?: SerialPort) {
       if (!this.manifest) {
         throw new Error('Cannot use manifest-driven flash without a loaded manifest')
       }
@@ -968,7 +980,7 @@ export const useFirmwareStore = defineStore('firmware', {
         }
         validateEspFlashWriteBounds(filesToFlash, this.partitionScheme)
 
-        this.port = await navigator.serial.requestPort({})
+        this.port = serialPort ?? await navigator.serial.requestPort({})
         this.isConnected = true
         this.port.ondisconnect = () => {
           this.isConnected = false
@@ -1124,7 +1136,7 @@ export const useFirmwareStore = defineStore('firmware', {
         })
       }
     },
-    async cleanInstallEspFlashLegacy(fileName: string, otaFileName: string, littleFsFileName: string, selectedTarget: DeviceHardware) {
+    async cleanInstallEspFlashLegacy(fileName: string, otaFileName: string, littleFsFileName: string, selectedTarget: DeviceHardware, serialPort?: SerialPort) {
       const terminal = await openTerminal()
       this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: true })
 
@@ -1132,7 +1144,7 @@ export const useFirmwareStore = defineStore('firmware', {
         if (this.selectedFile && !this.isZipFile) {
           throw new Error('Full erase and install requires a release zip or firmware selected from the release list. A single uploaded .bin file cannot provide all three flash images.')
         }
-        this.port = await navigator.serial.requestPort({})
+        this.port = serialPort ?? await navigator.serial.requestPort({})
         this.isConnected = true
         this.port.ondisconnect = () => {
           this.isConnected = false
