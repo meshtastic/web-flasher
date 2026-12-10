@@ -211,6 +211,7 @@ import ReleaseNotes from './ReleaseNotes.vue'
 
 const { t } = useI18n()
 
+type Esp32Target = NonNullable<ReturnType<typeof useDeviceStore>['$state']['selectedTarget']>
 const deviceStore = useDeviceStore()
 const firmwareStore = useFirmwareStore()
 
@@ -252,16 +253,45 @@ const startOver = () => {
   firmwareStore.$state.flashPercentDone = 0
 }
 
-const flash = () => {
-  firmwareStore.$state.partitionScheme = deviceStore.$state.selectedTarget.partitionScheme
-  if (firmwareStore.$state.shouldCleanInstall) {
-    cleanInstallEsp32()
+const flash = async () => {
+  const selectedTarget = deviceStore.$state.selectedTarget
+  if (!selectedTarget) {
+    console.error('No target selected')
+    return
+  }
+
+  const cleanInstall = firmwareStore.$state.shouldCleanInstall
+  if (cleanInstall && firmwareStore.hasFirmwareFile && !firmwareStore.isZipFile) {
+    useToastStore().error(t('firmware.title'), t('firmware.instructions'))
+    return
+  }
+
+  // Track this attempt before the picker so a cancellation is attributed correctly.
+  // This is synchronous and leaves requestPort inside the click's activation window.
+  firmwareStore.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall })
+
+  // Ask for the serial port before manifest loading or firmware downloads.
+  const serialPort = await firmwareStore.requestEspPort()
+  if (!serialPort) return
+
+  // Auto-detection can replace the selected board while the native picker is open.
+  // Do not flash if the click's target no longer matches the current selection.
+  if (deviceStore.$state.selectedTarget !== selectedTarget) {
+    const error = new Error('Target selection changed while choosing the serial port.')
+    error.name = 'TargetChangedError'
+    firmwareStore.trackFlashError(error)
+    useToastStore().warning(t('flash.title'), t('device.select_device'))
+    return
+  }
+
+  firmwareStore.$state.partitionScheme = selectedTarget.partitionScheme
+  if (cleanInstall) {
+    await cleanInstallEsp32(serialPort, selectedTarget, true)
   }
   else {
-    updateEsp32()
+    await updateEsp32(serialPort, selectedTarget, true)
   }
 }
-
 const canFullInstall = () => {
   // Assume bin file if it's not a zip file and prevent full install if its not a full factory bin
   if (firmwareStore.hasFirmwareFile && !firmwareStore.isZipFile && !firmwareStore.isFactoryBin)
@@ -348,17 +378,7 @@ const targetBoard = computed(() => deviceStore.selectedTargetBoard)
 
 const targetPrefix = computed(() => `${targetBoard.value}-${firmwareStore.firmwareVersion}`)
 
-const cleanInstallEsp32 = async () => {
-  const selectedTarget = deviceStore.$state.selectedTarget
-  if (!selectedTarget) {
-    console.error('No target selected')
-    return
-  }
-  if (firmwareStore.hasFirmwareFile && !firmwareStore.isZipFile) {
-    useToastStore().error(t('firmware.title'), t('firmware.instructions'))
-    return
-  }
-
+const cleanInstallEsp32 = async (serialPort: SerialPort, selectedTarget: Esp32Target, flashStartTracked: boolean) => {
   // Coerce the partition scheme to be the same as the selected target for all 2.6.2+ firmwares
   if (selectedTarget.partitionScheme && twoPointSixPointTwoOrGreater.value) {
     firmwareStore.$state.partitionScheme = selectedTarget.partitionScheme
@@ -372,10 +392,11 @@ const cleanInstallEsp32 = async () => {
   // Use manifest-driven flashing if manifest is available
   if (firmwareStore.$state.manifest) {
     console.log('Using manifest-driven clean install')
-    await firmwareStore.cleanInstallEspFlash(selectedTarget)
+    await firmwareStore.cleanInstallEspFlash(selectedTarget, serialPort, flashStartTracked)
   }
   else if (firmwareStore.isPrBuild) {
     // PR builds have no files on release.meshtastic.org for the legacy path
+    firmwareStore.trackFlashError(new Error(t('firmware.pr.manifest_missing')))
     useToastStore().error(t('firmware.pr.flash_error_title'), t('firmware.pr.manifest_missing'))
   }
   else {
@@ -385,7 +406,7 @@ const cleanInstallEsp32 = async () => {
       : `firmware-${targetPrefix.value}.bin`
     const otaFile = selectedTarget.architecture === 'esp32-s3' ? 'bleota-s3.bin' : 'bleota.bin'
     console.log('Using legacy clean install:', firmwareFile, otaFile, littleFsFileName.value)
-    firmwareStore.cleanInstallEspFlashLegacy(firmwareFile, otaFile, littleFsFileName.value, selectedTarget)
+    firmwareStore.cleanInstallEspFlashLegacy(firmwareFile, otaFile, littleFsFileName.value, selectedTarget, serialPort, flashStartTracked)
   }
 }
 
@@ -406,13 +427,7 @@ const littleFsFileName = computed(() => {
   return `${prefix}-${littleFsInfix}.bin`
 })
 
-const updateEsp32 = async () => {
-  const selectedTarget = deviceStore.$state.selectedTarget
-  if (!selectedTarget) {
-    console.error('No target selected')
-    return
-  }
-
+const updateEsp32 = async (serialPort: SerialPort, selectedTarget: Esp32Target, flashStartTracked: boolean) => {
   // Try to load the target-specific manifest for the selected variant
   if (firmwareStore.$state.releaseManifest && targetBoard.value) {
     await firmwareStore.loadTargetManifest(targetBoard.value)
@@ -421,10 +436,11 @@ const updateEsp32 = async () => {
   // Use manifest-driven flashing if manifest is available
   if (firmwareStore.$state.manifest) {
     console.log('Using manifest-driven update flash')
-    await firmwareStore.updateEspFlash(selectedTarget)
+    await firmwareStore.updateEspFlash(selectedTarget, serialPort, flashStartTracked)
   }
   else if (firmwareStore.isPrBuild) {
     // PR builds have no files on release.meshtastic.org for the legacy path
+    firmwareStore.trackFlashError(new Error(t('firmware.pr.manifest_missing')))
     useToastStore().error(t('firmware.pr.flash_error_title'), t('firmware.pr.manifest_missing'))
   }
   else {
@@ -433,7 +449,7 @@ const updateEsp32 = async () => {
       ? `firmware-${targetPrefix.value}.bin`
       : `firmware-${targetPrefix.value}-update.bin`
     console.log('Using legacy update flash:', firmwareFile)
-    firmwareStore.updateEspFlashLegacy(firmwareFile, selectedTarget)
+    firmwareStore.updateEspFlashLegacy(firmwareFile, selectedTarget, serialPort, flashStartTracked)
   }
 }
 </script>
