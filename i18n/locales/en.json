@@ -130,7 +130,8 @@
     },
     "erase_uf2": {
       "warning": "After erasing flash, this operation will not be available again until new Meshtastic firmware is flashed on the device.",
-      "dfu_warning": "This operation will erase your device completely.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Wait for the drive to disappear, then open a serial monitor to complete the erase process.",
       "close_instructions": "Close this popup to select a firmware version and begin flashing.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",
