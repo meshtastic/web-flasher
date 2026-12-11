@@ -7,6 +7,13 @@
     >
       {{ $t('flash.not_in_release', { device: deviceStore.selectedTarget?.displayName }) }}
     </p>
+    <p
+      v-else-if="releaseUnreachable"
+      role="status"
+      class="order-last w-full text-center text-sm text-theme-muted"
+    >
+      {{ $t('flash.release_unreachable') }}
+    </p>
     <button
       data-modal-target="flash-modal"
       data-modal-toggle="flash-modal"
@@ -108,7 +115,7 @@
 </template>
 
 <script lang="ts" setup>
-import { checkIfRemoteFileExists } from '~/utils/fileUtils'
+import { probeReleaseBoards } from '~/utils/fileUtils'
 import { type FirmwareVariant, isMissingFromRelease, variantBoard } from '~/utils/firmwareVariants'
 
 import { Trash } from 'lucide-vue-next'
@@ -124,6 +131,9 @@ const serialMonitorStore = useSerialMonitorStore()
 
 /** Whether the legacy board-list probe below is still in flight. */
 const legacyProbePending = ref(false)
+
+/** Whether the probe could not reach the release host, so which boards it built is unknown. */
+const releaseUnreachable = ref(false)
 
 /**
  * Whether the selected release published a flashable build for this board.
@@ -188,21 +198,20 @@ watch(() => legacyProbeBoards.value.join('|'), async (key, _previous, onCleanup)
   // Clear first: a board list left over from the previous board would keep the
   // Flash button enabled for this one until the probe came back.
   firmwareStore.$state.probedBoards = undefined
+  releaseUnreachable.value = false
   if (!key) {
     legacyProbePending.value = false
     return
   }
   legacyProbePending.value = true
-  const boards = legacyProbeBoards.value
   const extension = ['nrf52840', 'rp2040'].includes(deviceStore.selectedArchitecture) ? '.uf2' : '-update.bin'
-  const found = await Promise.all(boards.map((board) => {
-    const url = firmwareStore.getReleaseFileUrl(`firmware-${board}-${firmwareStore.firmwareVersion}${extension}`)
-    return url ? checkIfRemoteFileExists(url) : Promise.resolve(false)
-  }))
+  const found = await probeReleaseBoards(legacyProbeBoards.value, board =>
+    firmwareStore.getReleaseFileUrl(`firmware-${board}-${firmwareStore.firmwareVersion}${extension}`))
   // A newer selection may have started its own probe while this one was in
   // flight; letting the slower, older one land would overwrite its answer.
   if (superseded) return
-  firmwareStore.$state.probedBoards = new Set(boards.filter((_, index) => found[index]))
+  firmwareStore.$state.probedBoards = found
+  releaseUnreachable.value = found === undefined
   legacyProbePending.value = false
 }, { immediate: true })
 
