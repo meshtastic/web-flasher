@@ -55,6 +55,7 @@ import type {
 import {
   type FirmwareManifest,
   type FirmwareManifestFile,
+  type FirmwareManifestPartition,
   PARTITION_NAMES,
   PARTITION_SUBTYPES,
   type ReleaseManifest,
@@ -76,23 +77,32 @@ const prZipPromises = new Map<string, Promise<Blob>>()
 // reason as above — it is telemetry bookkeeping, not UI state.
 let activeFlash: Record<string, unknown> | undefined
 
+/**
+ * Reject writes past the end of the flash. The target manifest's partition table
+ * is the layout being flashed, so it decides. Releases without one use the
+ * registry's scheme, or 4MB like the legacy offsets when the registry has none.
+ */
 export function validateEspFlashWriteBounds(
   files: Array<{ data: string, address: number }>,
   partitionScheme: string | undefined,
+  partitions: FirmwareManifestPartition[] = [],
 ): void {
+  const MB = 1024 * 1024
   const capacities: Record<string, number> = {
-    '4MB': 4 * 1024 * 1024,
-    '8MB': 8 * 1024 * 1024,
-    '16MB': 16 * 1024 * 1024,
+    '4MB': 4 * MB,
+    '8MB': 8 * MB,
+    '16MB': 16 * MB,
   }
-  const capacity = partitionScheme ? capacities[partitionScheme] : undefined
+  // An empty table gives 0 and an unparseable one NaN: both fall back
+  const layoutEnd = Math.max(0, ...partitions.map(p => parseInt(p.offset, 16) + parseInt(p.size, 16)))
+  const capacity = layoutEnd || capacities[partitionScheme || '4MB']
   if (!capacity) {
-    throw new Error(`Cannot validate ESP32 flash writes without a known partition scheme${partitionScheme ? `: ${partitionScheme}` : ''}`)
+    throw new Error(`Cannot validate ESP32 flash writes without a known partition scheme: ${partitionScheme}`)
   }
 
   for (const file of files) {
     if (file.address < 0 || file.address + file.data.length > capacity) {
-      throw new Error(`ESP32 flash write at 0x${file.address.toString(16)} exceeds the ${partitionScheme} flash capacity`)
+      throw new Error(`ESP32 flash write at 0x${file.address.toString(16)} exceeds the ${capacity / MB}MB flash capacity`)
     }
   }
 }
@@ -862,7 +872,7 @@ export const useFirmwareStore = defineStore('firmware', {
         if (filesToFlash.length === 0) {
           throw new Error('No files found to flash')
         }
-        validateEspFlashWriteBounds(filesToFlash, this.partitionScheme)
+        validateEspFlashWriteBounds(filesToFlash, this.partitionScheme, this.manifest.part)
 
         this.port = await navigator.serial.requestPort({})
         this.isConnected = true
@@ -966,7 +976,7 @@ export const useFirmwareStore = defineStore('firmware', {
         if (filesToFlash.length === 0) {
           throw new Error('No files found to flash')
         }
-        validateEspFlashWriteBounds(filesToFlash, this.partitionScheme)
+        validateEspFlashWriteBounds(filesToFlash, this.partitionScheme, this.manifest.part)
 
         this.port = await navigator.serial.requestPort({})
         this.isConnected = true

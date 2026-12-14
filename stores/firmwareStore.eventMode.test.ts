@@ -161,6 +161,35 @@ describe('validateEspFlashWriteBounds', () => {
   it('rejects writes when the partition scheme is unknown', () => {
     expect(() => validateEspFlashWriteBounds([
       { data: 'x'.repeat(0x100), address: 0x00 },
-    ], undefined)).toThrow(/known partition scheme/)
+    ], '32MB')).toThrow(/known partition scheme: 32MB/)
+  })
+
+  it('assumes 4MB when the registry has no partition scheme', () => {
+    expect(() => validateEspFlashWriteBounds([
+      { data: 'x'.repeat(0x100000), address: 0x300000 },
+    ], undefined)).not.toThrow()
+    expect(() => validateEspFlashWriteBounds([
+      { data: 'x'.repeat(0x100001), address: 0x300000 },
+    ], undefined)).toThrow(/exceeds the 4MB/)
+  })
+
+  it('takes the capacity from the manifest partition table over the registry', () => {
+    // t-watch-s3: listed as 8MB, ships a 16MB layout
+    const spiffs = { name: 'spiffs', type: 'data', subtype: 'spiffs', offset: '0xc90000', size: '0x370000', flags: '' }
+
+    expect(() => validateEspFlashWriteBounds([
+      { data: 'x'.repeat(0x370000), address: 0xc90000 },
+    ], '8MB', [spiffs])).not.toThrow()
+    expect(() => validateEspFlashWriteBounds([
+      { data: 'x'.repeat(0x370001), address: 0xc90000 },
+    ], '8MB', [spiffs])).toThrow(/exceeds the 16MB/)
+  })
+
+  it('falls back to the scheme when the partition table has no usable sizes', () => {
+    const app = { name: 'app0', type: 'app', subtype: 'ota_0', offset: '0x10000', size: '', flags: '' }
+
+    expect(() => validateEspFlashWriteBounds([
+      { data: 'x', address: 0x400000 },
+    ], '4MB', [app])).toThrow(/exceeds the 4MB/)
   })
 })
