@@ -64,7 +64,7 @@
         </h3>
         <div class="py-2">
           <span class="text-theme-muted">
-            {{ $t('flash.uf2.copy_instructions') }}
+            {{ $t('flash.erase_uf2.copy_instructions') }}
             {{ !deviceStore.isSelectedNrf ? $t('flash.erase_uf2.warning') : '' }}
           </span>
         </div>
