@@ -38,6 +38,14 @@ describe('encodeFactoryProfile', () => {
     expect(hex(b).endsWith('5215' + '0dffffffff' + '1502000000' + '18ffffffffffffffffff01')).toBe(true)
   })
 
+  it('writes the altitude only when given, so 0 m is a real altitude', () => {
+    // altitude = 3 (18) is optional: absent leaves the node's altitude unset, an explicit 0 is sea level
+    const without = encodeFactoryProfile({ name: 'X', fixedPosition: { latitudeI: 1, longitudeI: 2 } })
+    expect(hex(without).endsWith('520a' + '0d01000000' + '1502000000')).toBe(true)
+    const seaLevel = encodeFactoryProfile({ name: 'X', fixedPosition: { latitudeI: 1, longitudeI: 2, altitude: 0 } })
+    expect(hex(seaLevel).endsWith('520c' + '0d01000000' + '1502000000' + '1800')).toBe(true)
+  })
+
   it('produces the exact bytes the firmware contract test decodes', () => {
     // Mirrors kFlasherPayload in meshtastic/firmware test/test_factory_profile/test_main.cpp; change both together.
     const b = encodeFactoryProfile({

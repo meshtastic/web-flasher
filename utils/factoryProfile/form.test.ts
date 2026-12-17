@@ -61,6 +61,13 @@ describe('formToProfile', () => {
     expect(formToProfile(f).fixedPosition).toEqual({ latitudeI: 397000000, longitudeI: -841900000 })
   })
 
+  it('keeps an altitude of 0 and leaves an empty one out', () => {
+    const f: ProfileForm = { ...emptyProfileForm(), name: 'X', fixedLatitude: 1, fixedLongitude: 2, fixedAltitude: 0 }
+    expect(formToProfile(f).fixedPosition).toEqual({ latitudeI: 10000000, longitudeI: 20000000, altitude: 0 })
+    f.fixedAltitude = null
+    expect(formToProfile(f).fixedPosition).not.toHaveProperty('altitude')
+  })
+
   it('writes event mode only when it is switched on, with an explicit zero hop limit kept', () => {
     const f: ProfileForm = { ...emptyProfileForm(), name: 'X', eventEdition: 19, eventHopLimit: 4 }
     expect(formToProfile(f).eventMode).toBeUndefined()
