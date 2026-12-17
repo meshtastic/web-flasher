@@ -1,12 +1,14 @@
 // Encodes a FactoryProfile (meshtastic/protobufs factory_profile.proto) for the firmware's profile slot.
 //
-// The firmware merges the profile onto its defaults: a field present on the wire overrides the
-// default, an absent one keeps it. So this encoder writes exactly the fields present in the input
-// object, zero values included, instead of proto3's "omit defaults" rule. That is what lets a
-// profile turn off something that is on by default, such as lora.txEnabled = false.
+// The firmware merges the profile onto its defaults: a setting the profile carries overrides the
+// default, one it leaves out keeps it. Every setting has explicit presence (proto3 optional), so this
+// encoder writes exactly the keys present in the input object, zero values included, as generated
+// code does for optional fields. That is what lets a profile turn off something that is on by
+// default, such as lora.txEnabled = false.
 //
-// Nested Meshtastic messages (LocalConfig, LocalModuleConfig, ChannelSettings) are encoded by
-// walking their protobuf-es descriptors, so their field numbers always come from the schema.
+// The profile's config and moduleConfig are a subset of LocalConfig and LocalModuleConfig with the
+// same field numbers, and channels are ChannelSettings, so those are encoded by walking the
+// protobuf-es descriptors in @meshtastic/core and their numbers always come from the schema.
 
 import { Protobuf } from '@meshtastic/core'
 import { FactoryProfileError } from './slot'
@@ -222,6 +224,41 @@ export interface FactoryProfileInput {
 const field = (number: number, localName: string, fieldKind: DescField['fieldKind'], extra: Partial<DescField> = {}): DescField =>
   ({ number, localName, name: localName, fieldKind, ...extra })
 
+/**
+ * The settings a profile can carry: FactoryProfile.ConfigDefaults and ModuleConfigDefaults in
+ * factory_profile.proto. They keep the names and numbers of LocalConfig and LocalModuleConfig, and the
+ * firmware ignores any other field, so the encoder refuses one.
+ */
+export const PROFILE_SETTINGS = {
+  config: {
+    device: ['role', 'rebroadcastMode', 'nodeInfoBroadcastSecs', 'tzdef'],
+    position: ['positionBroadcastSecs', 'positionBroadcastSmartEnabled', 'gpsMode'],
+    network: ['wifiEnabled', 'wifiSsid', 'wifiPsk'],
+    lora: ['modemPreset', 'region', 'hopLimit', 'txEnabled', 'txPower', 'channelNum', 'ignoreMqtt', 'configOkToMqtt'],
+    bluetooth: ['mode', 'fixedPin'],
+    security: ['adminKey', 'isManaged'],
+  },
+  moduleConfig: {
+    mqtt: ['enabled', 'address', 'username', 'password', 'encryptionEnabled', 'tlsEnabled', 'root'],
+  },
+} as const
+
+/** `desc` cut down to the listed sections and fields, keeping the schema's numbers and types. */
+function settingsSubset(desc: DescMessage, typeName: string, sections: Readonly<Record<string, readonly string[]>>): DescMessage {
+  const pick = (m: DescMessage, name: string): DescField => {
+    const f = m.fields.find(x => x.localName === name)
+    if (!f) throw new Error(`${m.typeName} has no field ${name}`)
+    return f
+  }
+  return {
+    typeName,
+    fields: Object.entries(sections).map(([section, names]) => {
+      const f = pick(desc, section)
+      return { ...f, message: { typeName: `${typeName}.${section}`, fields: names.map(n => pick(f.message!, n)) } }
+    }),
+  }
+}
+
 const OemSplashDesc: DescMessage = {
   typeName: 'meshtastic.FactoryProfile.OemSplash',
   fields: [
@@ -258,8 +295,12 @@ function factoryProfileDesc(): DescMessage {
       field(2, 'name', 'scalar', { scalar: S.STRING }),
       field(3, 'longName', 'scalar', { scalar: S.STRING }),
       field(4, 'shortName', 'scalar', { scalar: S.STRING }),
-      field(5, 'config', 'message', { message: Protobuf.LocalOnly.LocalConfigSchema as unknown as DescMessage }),
-      field(6, 'moduleConfig', 'message', { message: Protobuf.LocalOnly.LocalModuleConfigSchema as unknown as DescMessage }),
+      field(5, 'config', 'message', {
+        message: settingsSubset(Protobuf.LocalOnly.LocalConfigSchema as unknown as DescMessage, 'meshtastic.FactoryProfile.ConfigDefaults', PROFILE_SETTINGS.config),
+      }),
+      field(6, 'moduleConfig', 'message', {
+        message: settingsSubset(Protobuf.LocalOnly.LocalModuleConfigSchema as unknown as DescMessage, 'meshtastic.FactoryProfile.ModuleConfigDefaults', PROFILE_SETTINGS.moduleConfig),
+      }),
       field(7, 'channels', 'list', { listKind: 'message', message: Protobuf.Channel.ChannelSettingsSchema as unknown as DescMessage }),
       field(8, 'cannedMessages', 'scalar', { scalar: S.STRING }),
       field(9, 'splash', 'message', { message: OemSplashDesc }),

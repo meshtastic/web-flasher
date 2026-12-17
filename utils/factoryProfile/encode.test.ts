@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeFactoryProfile, type FactoryProfileInput } from './encode'
+import { encodeFactoryProfile, type FactoryProfileInput, PROFILE_SETTINGS } from './encode'
 import { validateFactoryProfile } from './validate'
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex')
@@ -53,7 +53,7 @@ describe('encodeFactoryProfile', () => {
       longName: 'Ham Node',
       shortName: 'HAM',
       config: {
-        lora: { region: 1, usePreset: true, modemPreset: 4, channelNum: 20, hopLimit: 4 },
+        lora: { region: 1, modemPreset: 4, channelNum: 20, hopLimit: 4 },
         device: { role: 1 },
         security: { isManaged: true, adminKey: [new Uint8Array(32).fill(7)] },
       },
@@ -65,11 +65,11 @@ describe('encodeFactoryProfile', () => {
       fixedPosition: { latitudeI: 397000000, longitudeI: -841900000, altitude: -5 },
     })
     expect(hex(b)).toBe(''
-      + '0801120f48616d76656e74696f6e20323032371a0848616d204e6f6465220348414d2a36320a38010801100458144004'
-      + '0a0208014a2420011a20070707070707070707070707070707070707070707070707070707070707070732180a160801'
-      + '12106d7174742e6578616d706c652e6f726728003a1e1a0a48616d76656e74696f6e1210090909090909090909090909'
-      + '090909093a081a034f7073120101420648697c4279655a11783a643d342c6f3d352c623d3130303a634a100a02485610'
-      + '01181020022a040102030452150d40bda9171520a0d1cd18fbffffffffffffffff01')
+      + '0801120f48616d76656e74696f6e20323032371a0848616d204e6f6465220348414d2a34320838011004581440040a02'
+      + '08014a2420011a20070707070707070707070707070707070707070707070707070707070707070732180a1608011210'
+      + '6d7174742e6578616d706c652e6f726728003a1e1a0a48616d76656e74696f6e12100909090909090909090909090909'
+      + '09093a081a034f7073120101420648697c4279655a11783a643d342c6f3d352c623d3130303a634a100a024856100118'
+      + '1020022a040102030452150d40bda9171520a0d1cd18fbffffffffffffffff01')
   })
 
   it('encodes event mode as its own message and keeps an explicit zero hop limit', () => {
@@ -83,6 +83,79 @@ describe('encodeFactoryProfile', () => {
 
   it('rejects a key that is not in the schema instead of dropping it', () => {
     expect(() => encodeFactoryProfile({ name: 'X', config: { lora: { txEnabeld: false } } })).toThrow(/txEnabeld: is not a field/)
+  })
+
+  it('refuses LocalConfig fields a profile does not carry, which the firmware would ignore', () => {
+    const outside: Array<Record<string, unknown>> = [
+      { lora: { usePreset: true } },
+      { lora: { overrideFrequency: 915 } },
+      { lora: { overrideDutyCycle: true } },
+      { lora: { bandwidth: 125 } },
+      { version: 24 },
+      { security: { privateKey: new Uint8Array(32) } },
+      { security: { packetSignaturePolicy: 2 } },
+      { display: { screenOnSecs: 5 } },
+    ]
+    for (const config of outside) expect(() => encodeFactoryProfile({ name: 'X', config })).toThrow(/is not a field/)
+    expect(() => encodeFactoryProfile({ name: 'X', moduleConfig: { version: 24 } })).toThrow(/is not a field/)
+    expect(() => encodeFactoryProfile({ name: 'X', moduleConfig: { mqtt: { proxyToClientEnabled: true } } })).toThrow(/is not a field/)
+    expect(() => encodeFactoryProfile({ name: 'X', moduleConfig: { telemetry: { deviceUpdateInterval: 5 } } })).toThrow(/is not a field/)
+  })
+
+  it('writes every setting with its LocalConfig field number', () => {
+    // factory_profile.proto's ConfigDefaults and ModuleConfigDefaults keep LocalConfig's and LocalModuleConfig's
+    // numbers; the firmware's test_local_config_bytes_apply_every_profile_setting reads them from LocalConfig bytes.
+    const varint = (n: number): number[] => (n < 0x80 ? [n] : [(n & 0x7F) | 0x80, ...varint(n >>> 7)])
+    const value = (num: number, v: unknown): number[] => {
+      if (typeof v === 'string') return [...varint((num << 3) | 2), ...varint(Buffer.byteLength(v)), ...Buffer.from(v)]
+      if (v instanceof Uint8Array) return [...varint((num << 3) | 2), ...varint(v.length), ...v]
+      return [...varint(num << 3), v === true ? 1 : Number(v)]
+    }
+    const message = (num: number, body: number[]) => [...varint((num << 3) | 2), ...varint(body.length), ...body]
+    const settings: Array<['config' | 'moduleConfig', number, string, number, string, number, unknown]> = [
+      ['config', 5, 'device', 1, 'role', 1, 1],
+      ['config', 5, 'device', 1, 'rebroadcastMode', 6, 1],
+      ['config', 5, 'device', 1, 'nodeInfoBroadcastSecs', 7, 1],
+      ['config', 5, 'device', 1, 'tzdef', 11, 'UTC0'],
+      ['config', 5, 'position', 2, 'positionBroadcastSecs', 1, 1],
+      ['config', 5, 'position', 2, 'positionBroadcastSmartEnabled', 2, true],
+      ['config', 5, 'position', 2, 'gpsMode', 13, 1],
+      ['config', 5, 'network', 4, 'wifiEnabled', 1, true],
+      ['config', 5, 'network', 4, 'wifiSsid', 3, 'Event'],
+      ['config', 5, 'network', 4, 'wifiPsk', 4, 'secret'],
+      ['config', 5, 'lora', 6, 'modemPreset', 2, 1],
+      ['config', 5, 'lora', 6, 'region', 7, 1],
+      ['config', 5, 'lora', 6, 'hopLimit', 8, 1],
+      ['config', 5, 'lora', 6, 'txEnabled', 9, true],
+      ['config', 5, 'lora', 6, 'txPower', 10, 1],
+      ['config', 5, 'lora', 6, 'channelNum', 11, 1],
+      ['config', 5, 'lora', 6, 'ignoreMqtt', 104, true],
+      ['config', 5, 'lora', 6, 'configOkToMqtt', 105, true],
+      ['config', 5, 'bluetooth', 7, 'mode', 2, 1],
+      ['config', 5, 'bluetooth', 7, 'fixedPin', 3, 1],
+      ['config', 5, 'security', 9, 'isManaged', 4, true],
+      ['moduleConfig', 6, 'mqtt', 1, 'enabled', 1, true],
+      ['moduleConfig', 6, 'mqtt', 1, 'address', 2, 'mqtt.example.org'],
+      ['moduleConfig', 6, 'mqtt', 1, 'username', 3, 'event'],
+      ['moduleConfig', 6, 'mqtt', 1, 'password', 4, 'secret'],
+      ['moduleConfig', 6, 'mqtt', 1, 'encryptionEnabled', 5, true],
+      ['moduleConfig', 6, 'mqtt', 1, 'tlsEnabled', 7, true],
+      ['moduleConfig', 6, 'mqtt', 1, 'root', 8, 'msh/US'],
+    ]
+    const head = [0x08, 0x01, 0x12, 0x01, 0x58] // version 1, name "X"
+    for (const [part, partNum, section, sectionNum, key, num, v] of settings) {
+      const b = encodeFactoryProfile({ name: 'X', [part]: { [section]: { [key]: v } } })
+      expect(hex(b), `${part}.${section}.${key}`).toBe(hex(Uint8Array.from([...head, ...message(partNum, message(sectionNum, value(num, v)))])))
+    }
+    const key = new Uint8Array(32).fill(7)
+    const b = encodeFactoryProfile({ name: 'X', config: { security: { adminKey: [key] } } })
+    expect(hex(b)).toBe(hex(Uint8Array.from([...head, ...message(5, message(9, value(3, key)))])))
+    // Every setting the profile schema lists is covered above
+    const covered = new Set(settings.map(([part, , section, , key]) => `${part}.${section}.${key}`))
+    covered.add('config.security.adminKey')
+    const listed = Object.entries(PROFILE_SETTINGS).flatMap(([part, sections]) =>
+      Object.entries(sections as Record<string, readonly string[]>).flatMap(([section, keys]) => keys.map(k => `${part}.${section}.${k}`)))
+    expect([...covered].sort()).toEqual(listed.sort())
   })
 
   it('rejects out-of-range and wrongly typed values', () => {
@@ -120,13 +193,12 @@ describe('validateFactoryProfile', () => {
     ['hop limit 8', { name: 'X', config: { lora: { hopLimit: 8 } } }, /Hop limit/],
     ['slot without region', { name: 'X', config: { lora: { channelNum: 20 } } }, /needs a region/],
     // US is 26 MHz wide: 104 slots of 250 kHz (LONG_FAST), 52 of 500 kHz (SHORT_TURBO)
-    ['US slot 105 on LONG_FAST', { name: 'X', config: { lora: { region: 1, usePreset: true, channelNum: 105 } } }, /between 1 and 104/],
-    ['US slot 53 on SHORT_TURBO', { name: 'X', config: { lora: { region: 1, usePreset: true, modemPreset: 8, channelNum: 53 } } }, /between 1 and 52/],
-    ['EU_868 slot 2', { name: 'X', config: { lora: { region: 3, usePreset: true, channelNum: 2 } } }, /between 1 and 1/],
-    ['SHORT_TURBO in EU_868', { name: 'X', config: { lora: { region: 3, usePreset: true, modemPreset: 8 } } }, /not allowed/],
-    ['retired VERY_LONG_SLOW', { name: 'X', config: { lora: { region: 1, usePreset: true, modemPreset: 2 } } }, /not allowed/],
+    ['US slot 105 on LONG_FAST', { name: 'X', config: { lora: { region: 1, modemPreset: 0, channelNum: 105 } } }, /between 1 and 104/],
+    ['US slot 53 on SHORT_TURBO', { name: 'X', config: { lora: { region: 1, modemPreset: 8, channelNum: 53 } } }, /between 1 and 52/],
+    ['EU_868 slot 2', { name: 'X', config: { lora: { region: 3, channelNum: 2 } } }, /between 1 and 1/],
+    ['SHORT_TURBO in EU_868', { name: 'X', config: { lora: { region: 3, modemPreset: 8 } } }, /not allowed/],
+    ['retired VERY_LONG_SLOW', { name: 'X', config: { lora: { region: 1, modemPreset: 2 } } }, /not allowed/],
     ['UA_868, unknown to the firmware', { name: 'X', config: { lora: { region: 15 } } }, /not supported/],
-    ['private key', { name: 'X', config: { security: { privateKey: new Uint8Array(32) } } }, /key pair/],
     ['short admin key', { name: 'X', config: { security: { adminKey: [new Uint8Array(31)] } } }, /31 bytes/],
     ['four admin keys', { name: 'X', config: { security: { adminKey: Array.from({ length: 4 }, () => new Uint8Array(32)) } } }, /At most 3/],
     ['managed without key', { name: 'X', config: { security: { isManaged: true } } }, /Managed mode needs at least one admin key/],
@@ -134,13 +206,7 @@ describe('validateFactoryProfile', () => {
     ['managed with TX off', { name: 'X', config: { lora: { region: 1, txEnabled: false }, security: { isManaged: true, adminKey: [key7] } } }, /transmit on/],
     ['all-zero admin key', { name: 'X', config: { security: { adminKey: [new Uint8Array(32)] } } }, /Admin key 1 is not a usable/],
     ['weak admin key with the ignored top bit set', { name: 'X', config: { security: { adminKey: [weakWithTopBit] } } }, /not a usable/],
-    ['duty-cycle override', { name: 'X', config: { lora: { overrideDutyCycle: true } } }, /duty cycle/],
-    ['frequency override', { name: 'X', config: { lora: { overrideFrequency: 915.5 } } }, /radio frequency/],
-    ['frequency offset', { name: 'X', config: { lora: { frequencyOffset: 0.1 } } }, /radio frequency/],
-    ['custom modem', { name: 'X', config: { lora: { region: 1, usePreset: false } } }, /Custom modem/],
     ['US slot 105 with the default preset', { name: 'X', config: { lora: { region: 1, channelNum: 105 } } }, /between 1 and 104/],
-    ['config version', { name: 'X', config: { version: 24 } }, /config.version belongs to the firmware/],
-    ['module config version', { name: 'X', moduleConfig: { version: 24 } }, /moduleConfig.version belongs to the firmware/],
     ['seven-digit Bluetooth PIN', { name: 'X', config: { bluetooth: { fixedPin: 1000000 } } }, /six digits/],
     ['fractional Bluetooth PIN', { name: 'X', config: { bluetooth: { fixedPin: 1.5 } } }, /six digits/],
     ['time zone over 64 bytes', { name: 'X', config: { device: { tzdef: 'x'.repeat(65) } } }, /Time zone is 65 bytes/],
@@ -168,10 +234,10 @@ describe('validateFactoryProfile', () => {
     ['fractional event hop limit', { name: 'X', eventMode: { hopLimit: 2.5, edition: 19 } }, /Event hop limit/],
   ]
   it.each([
-    ['US slot 104 on LONG_FAST', { region: 1, usePreset: true, channelNum: 104 }],
-    ['US slot 52 on SHORT_TURBO', { region: 1, usePreset: true, modemPreset: 8, channelNum: 52 }],
-    ['EU_868 slot 1', { region: 3, usePreset: true, channelNum: 1 }],
-    ['LORA_24 slot 103 on LONG_FAST (812.5 kHz channels)', { region: 13, usePreset: true, channelNum: 103 }],
+    ['US slot 104 on LONG_FAST', { region: 1, modemPreset: 0, channelNum: 104 }],
+    ['US slot 52 on SHORT_TURBO', { region: 1, modemPreset: 8, channelNum: 52 }],
+    ['EU_868 slot 1', { region: 3, channelNum: 1 }],
+    ['LORA_24 slot 103 on LONG_FAST (812.5 kHz channels)', { region: 13, channelNum: 103 }],
     ['US slot 104 with the default preset', { region: 1, channelNum: 104 }],
   ])('accepts %s', (_label, lora) => {
     expect(validateFactoryProfile({ name: 'X', config: { lora } })).toEqual([])
@@ -185,7 +251,7 @@ describe('validateFactoryProfile', () => {
       config: { device: { tzdef: 'x'.repeat(64) }, network: { wifiSsid: 'x'.repeat(32), wifiPsk: 'x'.repeat(64) } },
       moduleConfig: { mqtt: { address: 'x'.repeat(63), username: 'x'.repeat(63), password: 'x'.repeat(31), root: 'x'.repeat(31) } },
     }],
-    ['explicit zero overrides and versions', { name: 'X', config: { version: 0, lora: { overrideDutyCycle: false, overrideFrequency: 0 } } }],
+    ['explicit zeros and falses', { name: 'X', config: { lora: { txPower: 0, hopLimit: 0, ignoreMqtt: false }, device: { nodeInfoBroadcastSecs: 0 } } }],
     ['the first event edition with hop limit 0', { name: 'X', eventMode: { hopLimit: 0, edition: 16 } }],
     ['the DIY edition with hop limit 7', { name: 'X', eventMode: { hopLimit: 7, edition: 127 } }],
     ['event mode without a hop limit', { name: 'X', eventMode: { edition: 19 } }],

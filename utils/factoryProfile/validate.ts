@@ -10,7 +10,7 @@ const ROUTER_LATE = 11
 const LOST_AND_FOUND = 9
 const HOP_MAX = 7
 const MIN_NODE_INFO_SECS = 3600
-const DEFAULT_PRESET = 0 // LONG_FAST, what an absent modem_preset decodes to
+const DEFAULT_PRESET = 0 // LONG_FAST, which the device runs when the profile sets no preset
 const MAX_BLUETOOTH_PIN = 999999 // the nRF52 stack only takes six digits
 // FirmwareEdition 16 to 126 are events and 127 is the DIY catch-all; below 16 are stock and project editions
 const FIRST_EVENT_EDITION = 16
@@ -71,9 +71,6 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
 
   const cfg = (p.config ?? {}) as Obj
   const mod = (p.moduleConfig ?? {}) as Obj
-  // The firmware stamps these itself when it saves; a profile's value would confuse its upgrade checks
-  if (cfg.version) errors.push('config.version belongs to the firmware; leave it out.')
-  if (mod.version) errors.push('moduleConfig.version belongs to the firmware; leave it out.')
   const device = cfg.device as Obj | undefined
   if (device?.role !== undefined && [ROUTER, ROUTER_LATE, LOST_AND_FOUND].includes(device.role))
     errors.push('Router, Router Late and Lost and Found roles cannot be set by a profile.')
@@ -94,16 +91,11 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
 
   const lora = cfg.lora as Obj | undefined
   if (lora?.hopLimit !== undefined && lora.hopLimit > HOP_MAX) errors.push(`Hop limit must be ${HOP_MAX} or less.`)
-  // Every device flashed from the image would leave the region's band plan or airtime limit
-  if (lora?.overrideDutyCycle) errors.push('A profile cannot override the duty cycle limit.')
-  if (lora?.overrideFrequency || lora?.frequencyOffset) errors.push('A profile cannot override the radio frequency.')
-  if (lora?.usePreset === false) errors.push('Custom modem settings are not supported in a profile; choose a modem preset.')
   if (lora?.channelNum && !lora.region) errors.push('A frequency slot needs a region.')
   if (lora?.region && !regionSupported(lora.region)) {
     errors.push('This region is not supported by the firmware.')
   }
-  else if (lora?.region && lora.usePreset !== false) {
-    // An absent use_preset is the firmware's default, true
+  else if (lora?.region) {
     const preset = lora.modemPreset ?? DEFAULT_PRESET
     if (!presetAllowed(lora.region, preset)) {
       errors.push('This modem preset is not allowed in the chosen region.')
@@ -115,8 +107,6 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
     }
   }
   const sec = cfg.security as Obj | undefined
-  if (sec?.privateKey?.length || sec?.publicKey?.length)
-    errors.push('A profile must not carry a device key pair: every flashed device would share it.')
   const adminKeys: Uint8Array[] = sec?.adminKey ?? []
   if (adminKeys.length > LIMITS.adminKeys) errors.push(`At most ${LIMITS.adminKeys} admin keys.`)
   adminKeys.forEach((k, i) => {

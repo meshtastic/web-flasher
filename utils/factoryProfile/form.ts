@@ -138,8 +138,6 @@ const PAIRING_FIXED_PIN = 1
 export function formToProfile(f: ProfileForm): FactoryProfileInput {
   const lora = {
     region: opt(f.region),
-    // Without it the device would read the slot against a custom bandwidth of 0 instead of the preset
-    usePreset: f.modemPreset !== null || f.region !== null ? true : undefined,
     modemPreset: opt(f.modemPreset),
     channelNum: opt(f.channelNum),
     hopLimit: opt(f.hopLimit),

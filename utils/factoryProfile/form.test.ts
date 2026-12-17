@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeFactoryProfile } from './encode'
+import { encodeFactoryProfile, PROFILE_SETTINGS } from './encode'
 import {
   base64ToBytes, emptyProfileForm, fitLogo, formToProfile, FormError, invertXbm, parseFormFile, rgbaToXbm, serializeForm,
   type ProfileForm,
@@ -13,18 +13,12 @@ describe('formToProfile', () => {
     expect(formToProfile(f)).toEqual({ name: 'Club' })
   })
 
-  it('sets use_preset whenever a preset is chosen', () => {
+  it('writes the region and preset as chosen, and nothing for use_preset', () => {
+    // A preset in a profile turns use_preset on in the firmware, which ignores a use_preset field
     const f = { ...emptyProfileForm(), name: 'X', region: 1, modemPreset: 4 }
-    expect(formToProfile(f).config).toEqual({ lora: { region: 1, usePreset: true, modemPreset: 4 } })
-  })
-
-  it('marks the preset in use when only a region is chosen', () => {
-    // Without use_preset the firmware reads the frequency slot against a custom bandwidth instead of the preset.
-    const f = emptyProfileForm()
-    f.name = 'X'
-    f.region = 1
-    f.channelNum = 20
-    expect(formToProfile(f).config).toEqual({ lora: { region: 1, usePreset: true, channelNum: 20 } })
+    expect(formToProfile(f).config).toEqual({ lora: { region: 1, modemPreset: 4 } })
+    const regionOnly = { ...emptyProfileForm(), name: 'X', region: 1, channelNum: 20 }
+    expect(formToProfile(regionOnly).config).toEqual({ lora: { region: 1, channelNum: 20 } })
   })
 
   it('keeps an explicit false so it reaches the firmware', () => {
@@ -82,6 +76,28 @@ describe('formToProfile', () => {
   it('reports event mode switched on without an edition instead of writing a stock edition', () => {
     const f = { ...emptyProfileForm(), name: 'X', eventMode: true }
     expect(validateFactoryProfile(formToProfile(f)).join('\n')).toMatch(/needs an event edition/)
+  })
+
+  it('maps a fully filled form onto every profile setting and nothing else', () => {
+    // The encoder refuses a setting outside PROFILE_SETTINGS, so a form field missing from it would only fail when flashing
+    const f: ProfileForm = {
+      ...emptyProfileForm(),
+      name: 'Full', region: 1, modemPreset: 4, channelNum: 20, hopLimit: 4, txEnabled: true, txPower: 0, ignoreMqtt: false,
+      okToMqtt: false, role: 1, rebroadcastMode: 0, nodeInfoBroadcastSecs: 3600, tzdef: 'EST5EDT', gpsMode: 0,
+      positionBroadcastSecs: 900, smartPosition: false, isManaged: true,
+      adminKeys: [btoa(String.fromCharCode(...new Uint8Array(32).fill(7))), '', ''], bluetoothFixedPin: 123456,
+      wifiEnabled: false, wifiSsid: 'net', wifiPsk: 'secret12', mqttEnabled: false, mqttAddress: 'mqtt.example.org',
+      mqttUsername: 'u', mqttPassword: 'p', mqttRoot: 'msh', mqttEncryption: false, mqttTls: false,
+    }
+    const p = formToProfile(f)
+    const names = (sections: object | undefined) =>
+      Object.fromEntries(Object.entries(sections ?? {}).map(([k, v]) => [k, Object.keys(v as object).sort()]))
+    const sorted = (sections: Record<string, readonly string[]>) =>
+      Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, [...v].sort()]))
+    expect(names(p.config)).toEqual(sorted(PROFILE_SETTINGS.config))
+    expect(names(p.moduleConfig)).toEqual(sorted(PROFILE_SETTINGS.moduleConfig))
+    expect(validateFactoryProfile(p)).toEqual([])
+    expect(() => encodeFactoryProfile(p)).not.toThrow()
   })
 
   it('produces a profile that validates and encodes', () => {
