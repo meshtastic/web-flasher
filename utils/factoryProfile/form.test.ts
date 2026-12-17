@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest'
+import { encodeFactoryProfile } from './encode'
+import {
+  base64ToBytes, emptyProfileForm, fitLogo, formToProfile, FormError, parseFormFile, rgbaToXbm, serializeForm,
+} from './form'
+import { validateFactoryProfile } from './validate'
+
+describe('formToProfile', () => {
+  it('writes nothing but the name for an untouched form', () => {
+    const f = emptyProfileForm()
+    f.name = ' Club '
+    expect(formToProfile(f)).toEqual({ name: 'Club' })
+  })
+
+  it('sets use_preset whenever a preset is chosen', () => {
+    const f = { ...emptyProfileForm(), name: 'X', region: 1, modemPreset: 4 }
+    expect(formToProfile(f).config).toEqual({ lora: { region: 1, usePreset: true, modemPreset: 4 } })
+  })
+
+  it('marks the preset in use when only a region is chosen', () => {
+    // Without use_preset the firmware reads the frequency slot against a custom bandwidth instead of the preset.
+    const f = emptyProfileForm()
+    f.name = 'X'
+    f.region = 1
+    f.channelNum = 20
+    expect(formToProfile(f).config).toEqual({ lora: { region: 1, usePreset: true, channelNum: 20 } })
+  })
+
+  it('keeps an explicit false so it reaches the firmware', () => {
+    const f = { ...emptyProfileForm(), name: 'X', txEnabled: false, mqttEnabled: false }
+    const p = formToProfile(f)
+    expect(p.config).toEqual({ lora: { txEnabled: false } })
+    expect(p.moduleConfig).toEqual({ mqtt: { enabled: false } })
+  })
+
+  it('turns a Bluetooth PIN into fixed-PIN pairing', () => {
+    const f = { ...emptyProfileForm(), name: 'X', bluetoothFixedPin: 123456 }
+    expect(formToProfile(f).config).toEqual({ bluetooth: { mode: 1, fixedPin: 123456 } })
+  })
+
+  it('decodes channel and admin keys from base64, with the default key for a blank channel key', () => {
+    const f = emptyProfileForm()
+    f.name = 'X'
+    f.channels = [{ name: 'Ev', psk: '', positionPrecision: null, uplinkEnabled: false, downlinkEnabled: false }]
+    f.adminKeys = ['AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=']
+    const p = formToProfile(f)
+    expect(Array.from(p.channels![0]!.psk as Uint8Array)).toEqual([1])
+    expect((p.config!.security as { adminKey: Uint8Array[] }).adminKey[0]!.length).toBe(32)
+  })
+
+  it('reports a bad key by name', () => {
+    const f = { ...emptyProfileForm(), name: 'X', adminKeys: ['not base64!'] }
+    expect(() => formToProfile(f)).toThrow(/Admin key 1 is not valid base64/)
+  })
+
+  it('needs both coordinates for a fixed position and scales them by 1e7', () => {
+    const f = { ...emptyProfileForm(), name: 'X', fixedLatitude: 39.7, fixedLongitude: null }
+    expect(formToProfile(f).fixedPosition).toBeUndefined()
+    f.fixedLongitude = -84.19
+    expect(formToProfile(f).fixedPosition).toEqual({ latitudeI: 397000000, longitudeI: -841900000 })
+  })
+
+  it('produces a profile that validates and encodes', () => {
+    const f = emptyProfileForm()
+    Object.assign(f, {
+      name: 'Hamvention', region: 1, modemPreset: 4, channelNum: 20, hopLimit: 4, role: 1, isManaged: true,
+      adminKeys: [btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))], mqttEnabled: true, mqttAddress: 'mqtt.example.org',
+      splashText: 'HV', logo: { width: 16, height: 2, xbm: btoa('\x01\x02\x03\x04') },
+    })
+    f.channels = [{ name: 'Hamvention', psk: btoa('k'.repeat(16)), positionPrecision: 13, uplinkEnabled: true, downlinkEnabled: false }]
+    const p = formToProfile(f)
+    expect(validateFactoryProfile(p)).toEqual([])
+    expect(encodeFactoryProfile(p).length).toBeGreaterThan(50)
+  })
+})
+
+describe('profile files', () => {
+  it('round-trips a form', () => {
+    const f = { ...emptyProfileForm(), name: 'Club', region: 3, adminKeys: ['abc='] }
+    expect(parseFormFile(serializeForm(f))).toEqual(f)
+  })
+
+  it('fills fields missing from an older file with defaults and ignores unknown ones', () => {
+    const f = parseFormFile(JSON.stringify({ format: 'meshtastic-factory-profile', version: 1, form: { name: 'Old', bogus: 1 } }))
+    expect(f.name).toBe('Old')
+    expect(f.channels).toEqual([])
+    expect('bogus' in f).toBe(false)
+  })
+
+  it('refuses other JSON and newer versions', () => {
+    expect(() => parseFormFile('{"a":1}')).toThrow(FormError)
+    expect(() => parseFormFile('not json')).toThrow(FormError)
+    expect(() => parseFormFile(JSON.stringify({ format: 'meshtastic-factory-profile', version: 2, form: {} }))).toThrow(/newer/)
+  })
+})
+
+describe('base64ToBytes', () => {
+  it('accepts URL-safe and unpadded keys', () => {
+    expect(Array.from(base64ToBytes('-_8', 'k'))).toEqual([0xFB, 0xFF])
+  })
+})
+
+describe('rgbaToXbm', () => {
+  it('packs pixels least significant bit first and pads rows to whole bytes', () => {
+    // 9x2 image: row 0 has pixels 0 and 8 dark; row 1 has pixel 1 dark
+    const w = 9
+    const h = 2
+    const rgba = new Uint8Array(w * h * 4).fill(255)
+    const dark = (x: number, y: number) => rgba.set([0, 0, 0, 255], (y * w + x) * 4)
+    dark(0, 0)
+    dark(8, 0)
+    dark(1, 1)
+    expect(Array.from(rgbaToXbm(rgba, w, h))).toEqual([0x01, 0x01, 0x02, 0x00])
+  })
+
+  it('treats transparent pixels as off, and inverts on request', () => {
+    const rgba = Uint8Array.from([0, 0, 0, 0, 255, 255, 255, 255]) // transparent black, opaque white
+    expect(Array.from(rgbaToXbm(rgba, 2, 1))).toEqual([0x00])
+    expect(Array.from(rgbaToXbm(rgba, 2, 1, 128, true))).toEqual([0x03])
+  })
+})
+
+describe('fitLogo', () => {
+  it('scales down to 128x64 keeping the aspect ratio, and never up', () => {
+    expect(fitLogo(512, 128)).toEqual({ width: 128, height: 32 })
+    expect(fitLogo(100, 400)).toEqual({ width: 16, height: 64 })
+    expect(fitLogo(50, 28)).toEqual({ width: 50, height: 28 })
+  })
+})

@@ -1,14 +1,16 @@
 // Flasher-side checks that mirror the firmware's factoryProfileValidate() (src/mesh/FactoryProfile.cpp),
 // so a bad profile is caught in the form instead of being silently ignored on the device.
-// The firmware still checks everything again; region and frequency-slot limits are left to it.
+// The firmware checks everything again; a profile it rejects is dropped whole, so catch what we can here.
 
 import type { FactoryProfileInput } from './encode'
+import { frequencySlotCount, presetAllowed, regionSupported } from './regions'
 
 const ROUTER = 2
 const ROUTER_LATE = 11
 const LOST_AND_FOUND = 9
 const HOP_MAX = 7
 const MIN_NODE_INFO_SECS = 3600
+const DEFAULT_PRESET = 0 // LONG_FAST, what an absent modem_preset decodes to
 
 // Capacities match the nanopb max_size options, minus the terminating NUL.
 export const LIMITS = {
@@ -51,6 +53,20 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   const lora = cfg.lora as Obj | undefined
   if (lora?.hopLimit !== undefined && lora.hopLimit > HOP_MAX) errors.push(`Hop limit must be ${HOP_MAX} or less.`)
   if (lora?.channelNum && !lora.region) errors.push('A frequency slot needs a region.')
+  if (lora?.region && !regionSupported(lora.region)) {
+    errors.push('This region is not supported by the firmware.')
+  }
+  else if (lora?.region && lora.usePreset) {
+    const preset = lora.modemPreset ?? DEFAULT_PRESET
+    if (!presetAllowed(lora.region, preset)) {
+      errors.push('This modem preset is not allowed in the chosen region.')
+    }
+    else if (lora.channelNum) {
+      const slots = frequencySlotCount(lora.region, preset)
+      if (slots !== undefined && lora.channelNum > slots)
+        errors.push(`Frequency slot must be between 1 and ${slots} for this region and preset.`)
+    }
+  }
   const sec = cfg.security as Obj | undefined
   if (sec?.privateKey?.length || sec?.publicKey?.length)
     errors.push('A profile must not carry a device key pair: every flashed device would share it.')

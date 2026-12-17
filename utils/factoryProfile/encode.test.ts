@@ -99,6 +99,13 @@ describe('validateFactoryProfile', () => {
     ['NodeInfo under an hour', { name: 'X', config: { device: { nodeInfoBroadcastSecs: 3599 } } }, /at least 3600/],
     ['hop limit 8', { name: 'X', config: { lora: { hopLimit: 8 } } }, /Hop limit/],
     ['slot without region', { name: 'X', config: { lora: { channelNum: 20 } } }, /needs a region/],
+    // US is 26 MHz wide: 104 slots of 250 kHz (LONG_FAST), 52 of 500 kHz (SHORT_TURBO)
+    ['US slot 105 on LONG_FAST', { name: 'X', config: { lora: { region: 1, usePreset: true, channelNum: 105 } } }, /between 1 and 104/],
+    ['US slot 53 on SHORT_TURBO', { name: 'X', config: { lora: { region: 1, usePreset: true, modemPreset: 8, channelNum: 53 } } }, /between 1 and 52/],
+    ['EU_868 slot 2', { name: 'X', config: { lora: { region: 3, usePreset: true, channelNum: 2 } } }, /between 1 and 1/],
+    ['SHORT_TURBO in EU_868', { name: 'X', config: { lora: { region: 3, usePreset: true, modemPreset: 8 } } }, /not allowed/],
+    ['retired VERY_LONG_SLOW', { name: 'X', config: { lora: { region: 1, usePreset: true, modemPreset: 2 } } }, /not allowed/],
+    ['UA_868, unknown to the firmware', { name: 'X', config: { lora: { region: 15 } } }, /not supported/],
     ['private key', { name: 'X', config: { security: { privateKey: new Uint8Array(32) } } }, /key pair/],
     ['short admin key', { name: 'X', config: { security: { adminKey: [new Uint8Array(31)] } } }, /31 bytes/],
     ['four admin keys', { name: 'X', config: { security: { adminKey: Array.from({ length: 4 }, () => new Uint8Array(32)) } } }, /At most 3/],
@@ -112,6 +119,15 @@ describe('validateFactoryProfile', () => {
     ['latitude past pole', { name: 'X', fixedPosition: { latitudeI: 900000001, longitudeI: 0 } }, /Latitude/],
     ['longitude past dateline', { name: 'X', fixedPosition: { latitudeI: 0, longitudeI: -1800000001 } }, /Longitude/],
   ]
+  it.each([
+    ['US slot 104 on LONG_FAST', { region: 1, usePreset: true, channelNum: 104 }],
+    ['US slot 52 on SHORT_TURBO', { region: 1, usePreset: true, modemPreset: 8, channelNum: 52 }],
+    ['EU_868 slot 1', { region: 3, usePreset: true, channelNum: 1 }],
+    ['LORA_24 slot 103 on LONG_FAST (812.5 kHz channels)', { region: 13, usePreset: true, channelNum: 103 }],
+  ])('accepts %s', (_label, lora) => {
+    expect(validateFactoryProfile({ name: 'X', config: { lora } })).toEqual([])
+  })
+
   it.each(cases)('rejects %s', (_label, profile, message) => {
     expect(validateFactoryProfile(profile).join('\n')).toMatch(message)
   })
