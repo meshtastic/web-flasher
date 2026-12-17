@@ -7,13 +7,18 @@
     @click="openPanel"
   >
     <SlidersHorizontal class="h-4 w-4 shrink-0" />
-    <span v-if="profileStore.isActive">{{ $t('profile.active', { name: profileStore.profile?.name }) }}</span>
+    <span
+      v-if="profileStore.isActive"
+      data-dd-privacy="hidden"
+    >{{ $t('profile.active', { name: profileStore.profile?.name }) }}</span>
     <span v-else>{{ $t('profile.button') }}</span>
   </button>
 
   <Teleport to="body">
+    <!-- Keys and passwords live in this form: keep it out of session replays -->
     <div
       v-if="open"
+      data-dd-privacy="hidden"
       class="fixed inset-0 z-[65] modal-backdrop backdrop-blur-sm px-4 py-8 md:py-12"
       @click.self="close"
     >
@@ -49,6 +54,7 @@
 
             <label class="block">{{ $t('profile.name') }}
               <input
+                ref="nameInput"
                 v-model="form.name"
                 :class="inputClass"
                 maxlength="40"
@@ -110,6 +116,16 @@
                     :placeholder="$t('profile.default')"
                   >
                 </label>
+                <label>{{ $t('profile.tx_power') }}
+                  <input
+                    v-model.number="numbers.txPower"
+                    type="number"
+                    min="0"
+                    max="30"
+                    :class="inputClass"
+                    :placeholder="$t('profile.default')"
+                  >
+                </label>
                 <TriState
                   v-model="form.txEnabled"
                   :label="$t('profile.tx_enabled')"
@@ -117,6 +133,10 @@
                 <TriState
                   v-model="form.okToMqtt"
                   :label="$t('profile.ok_to_mqtt')"
+                />
+                <TriState
+                  v-model="form.ignoreMqtt"
+                  :label="$t('profile.ignore_mqtt')"
                 />
               </div>
             </details>
@@ -164,6 +184,33 @@
                 >
                   <Trash class="h-4 w-4" />
                 </button>
+                <div class="flex flex-wrap items-end gap-3 sm:col-span-3">
+                  <label>{{ $t('profile.position_precision') }}
+                    <input
+                      :value="ch.positionPrecision ?? ''"
+                      type="number"
+                      min="0"
+                      max="32"
+                      :class="inputClass"
+                      :placeholder="$t('profile.default')"
+                      @input="ch.positionPrecision = numberOrNull($event)"
+                    >
+                  </label>
+                  <label class="flex items-center gap-2 pb-2">
+                    <input
+                      v-model="ch.uplinkEnabled"
+                      type="checkbox"
+                    >
+                    {{ $t('profile.uplink') }}
+                  </label>
+                  <label class="flex items-center gap-2 pb-2">
+                    <input
+                      v-model="ch.downlinkEnabled"
+                      type="checkbox"
+                    >
+                    {{ $t('profile.downlink') }}
+                  </label>
+                </div>
               </div>
               <button
                 v-if="form.channels.length < 8"
@@ -193,6 +240,28 @@
                       :value="o.value"
                     >{{ o.label }}</option>
                   </select>
+                </label>
+                <label>{{ $t('profile.rebroadcast_mode') }}
+                  <select
+                    v-model="form.rebroadcastMode"
+                    :class="inputClass"
+                  >
+                    <option :value="null">{{ $t('profile.default') }}</option>
+                    <option
+                      v-for="o in rebroadcastOptions"
+                      :key="o.value"
+                      :value="o.value"
+                    >{{ o.label }}</option>
+                  </select>
+                </label>
+                <label>{{ $t('profile.node_info_secs') }}
+                  <input
+                    v-model.number="numbers.nodeInfoBroadcastSecs"
+                    type="number"
+                    min="3600"
+                    :class="inputClass"
+                    :placeholder="$t('profile.default')"
+                  >
                 </label>
                 <label>{{ $t('profile.timezone') }}
                   <input
@@ -282,6 +351,60 @@
                     :class="inputClass"
                   >
                 </label>
+                <label>{{ $t('profile.gps_mode') }}
+                  <select
+                    v-model="form.gpsMode"
+                    :class="inputClass"
+                  >
+                    <option :value="null">{{ $t('profile.default') }}</option>
+                    <option
+                      v-for="o in gpsModeOptions"
+                      :key="o.value"
+                      :value="o.value"
+                    >{{ o.label }}</option>
+                  </select>
+                </label>
+                <label>{{ $t('profile.position_secs') }}
+                  <input
+                    v-model.number="numbers.positionBroadcastSecs"
+                    type="number"
+                    min="0"
+                    :class="inputClass"
+                    :placeholder="$t('profile.default')"
+                  >
+                </label>
+                <TriState
+                  v-model="form.smartPosition"
+                  :label="$t('profile.smart_position')"
+                />
+              </div>
+            </details>
+
+            <!-- Wi-Fi -->
+            <details class="rounded-lg border border-theme p-3">
+              <summary class="cursor-pointer font-semibold">
+                {{ $t('profile.section_network') }}
+              </summary>
+              <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                <TriState
+                  v-model="form.wifiEnabled"
+                  :label="$t('profile.wifi_enabled')"
+                />
+                <label>{{ $t('profile.wifi_ssid') }}
+                  <input
+                    v-model="form.wifiSsid"
+                    :class="inputClass"
+                    :placeholder="$t('profile.default')"
+                  >
+                </label>
+                <label>{{ $t('profile.wifi_psk') }}
+                  <input
+                    v-model="form.wifiPsk"
+                    type="password"
+                    autocomplete="off"
+                    :class="inputClass"
+                  >
+                </label>
               </div>
             </details>
 
@@ -298,6 +421,10 @@
                 <TriState
                   v-model="form.mqttEncryption"
                   :label="$t('profile.mqtt_encryption')"
+                />
+                <TriState
+                  v-model="form.mqttTls"
+                  :label="$t('profile.mqtt_tls')"
                 />
                 <label>{{ $t('profile.mqtt_address') }}
                   <input
@@ -323,6 +450,7 @@
                   <input
                     v-model="form.mqttPassword"
                     type="password"
+                    autocomplete="off"
                     :class="inputClass"
                   >
                 </label>
@@ -358,14 +486,13 @@
                   class="rounded border border-theme bg-black"
                   style="image-rendering: pixelated"
                 />
-                <label class="flex items-center gap-2">
-                  <input
-                    v-model="logoInvert"
-                    type="checkbox"
-                    @change="renderLogo"
-                  >
+                <button
+                  type="button"
+                  class="btn-secondary"
+                  @click="invertLogo"
+                >
                   {{ $t('profile.invert') }}
-                </label>
+                </button>
                 <button
                   type="button"
                   class="btn-secondary"
@@ -379,6 +506,14 @@
                   v-model="form.cannedMessages"
                   :class="inputClass"
                   placeholder="Hi|Bye|Yes|No|Ok"
+                >
+              </label>
+              <label class="mt-2 block">{{ $t('profile.ringtone') }}
+                <input
+                  v-model="form.ringtone"
+                  :class="inputClass"
+                  class="font-mono"
+                  placeholder="24:d=32,o=5,b=565:f6,p,f6"
                 >
               </label>
             </details>
@@ -453,8 +588,7 @@ import { saveAs } from 'file-saver'
 import { useFactoryProfileStore } from '~/stores/factoryProfileStore'
 import { encodeFactoryProfile } from '~/utils/factoryProfile/encode'
 import {
-  base64ToBytes, bytesToBase64, emptyProfileForm, fitLogo, formToProfile, parseFormFile, randomPsk, rgbaToXbm, serializeForm,
-  type ProfileForm,
+  base64ToBytes, bytesToBase64, fitLogo, formToProfile, invertXbm, parseFormFile, randomPsk, rgbaToXbm, serializeForm,
 } from '~/utils/factoryProfile/form'
 import { presetAllowed, regionSupported } from '~/utils/factoryProfile/regions'
 import { PAYLOAD_MAX } from '~/utils/factoryProfile/slot'
@@ -486,19 +620,26 @@ const TriState = defineComponent({
 const profileStore = useFactoryProfileStore()
 const open = ref(false)
 const triggerButton = ref<HTMLButtonElement | null>(null)
-const form = reactive<ProfileForm>(emptyProfileForm())
-const logoInvert = ref(false)
+const nameInput = ref<HTMLInputElement | null>(null)
+// Kept in the store, so the draft survives this component unmounting (it does while the serial monitor is open)
+const form = profileStore.form
 const logoPreview = ref<HTMLCanvasElement | null>(null)
-let logoSource: ImageData | null = null
 
 // v-model.number gives '' for a cleared input; map that back to "default".
-const numericKeys = ['channelNum', 'hopLimit', 'bluetoothFixedPin', 'fixedLatitude', 'fixedLongitude', 'fixedAltitude'] as const
+const numericKeys = [
+  'channelNum', 'hopLimit', 'txPower', 'nodeInfoBroadcastSecs', 'positionBroadcastSecs', 'bluetoothFixedPin',
+  'fixedLatitude', 'fixedLongitude', 'fixedAltitude',
+] as const
 const numbers = reactive(Object.fromEntries(numericKeys.map(k => [k, form[k] ?? ''])) as Record<typeof numericKeys[number], number | ''>)
 watch(numbers, () => {
   for (const k of numericKeys) form[k] = numbers[k] === '' || !Number.isFinite(numbers[k]) ? null : numbers[k] as number
 })
 const syncNumbers = () => {
   for (const k of numericKeys) numbers[k] = form[k] ?? ''
+}
+const numberOrNull = (e: Event) => {
+  const v = (e.target as HTMLInputElement).valueAsNumber
+  return Number.isFinite(v) ? v : null
 }
 
 function enumOptions(e: Record<string, string | number>, exclude: number[] = []) {
@@ -512,6 +653,8 @@ const allPresets = enumOptions(Cfg.Config_LoRaConfig_ModemPreset as unknown as R
 const presetOptions = computed(() => allPresets.filter(o => form.region === null || presetAllowed(form.region, o.value)))
 // Router roles are refused by the firmware in a profile; don't offer them
 const roleOptions = enumOptions(Cfg.Config_DeviceConfig_Role as unknown as Record<string, number>, [2, 9, 11])
+const rebroadcastOptions = enumOptions(Cfg.Config_DeviceConfig_RebroadcastMode as unknown as Record<string, number>)
+const gpsModeOptions = enumOptions(Cfg.Config_PositionConfig_GpsMode as unknown as Record<string, number>)
 
 const built = computed(() => {
   try {
@@ -527,6 +670,10 @@ const built = computed(() => {
 })
 const loadError = ref('')
 const errors = computed(() => loadError.value ? [loadError.value, ...built.value.errors] : built.value.errors)
+// A failed load is about the file, not the form: drop it once the form changes
+watch(form, () => {
+  loadError.value = ''
+}, { deep: true })
 const payloadSize = computed(() => built.value.size)
 
 function addChannel() {
@@ -541,16 +688,15 @@ async function onLogo(e: Event) {
   const canvas = new OffscreenCanvas(width, height)
   const ctx = canvas.getContext('2d')!
   ctx.drawImage(bitmap, 0, 0, width, height)
-  logoSource = ctx.getImageData(0, 0, width, height)
-  renderLogo()
+  const { data } = ctx.getImageData(0, 0, width, height)
+  form.logo = { width, height, xbm: bytesToBase64(rgbaToXbm(data, width, height)) }
 }
 
-function renderLogo() {
-  if (!logoSource) return
-  const { width, height, data } = logoSource
-  const xbm = rgbaToXbm(data, width, height, 128, logoInvert.value)
-  form.logo = { width, height, xbm: bytesToBase64(xbm) }
-  nextTick(drawPreview)
+// Works on the stored bits, so a logo loaded from a profile file can be inverted too
+function invertLogo() {
+  if (!form.logo) return
+  const { width, height, xbm } = form.logo
+  form.logo = { width, height, xbm: bytesToBase64(invertXbm(base64ToBytes(xbm, 'Boot logo'), width, height)) }
 }
 
 function drawPreview() {
@@ -581,8 +727,7 @@ function useProfile() {
 }
 
 function clearProfile() {
-  profileStore.setProfile(null)
-  Object.assign(form, emptyProfileForm())
+  profileStore.clear()
   syncNumbers()
   loadError.value = ''
 }
@@ -602,7 +747,6 @@ function loadFile() {
     try {
       Object.assign(form, parseFormFile(await file.text()))
       syncNumbers()
-      loadError.value = ''
     }
     catch (e) {
       loadError.value = (e as Error).message
@@ -613,6 +757,7 @@ function loadFile() {
 
 function openPanel() {
   open.value = true
+  nextTick(() => nameInput.value?.focus())
 }
 
 function close() {

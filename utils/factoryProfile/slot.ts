@@ -108,7 +108,10 @@ function parseEspImage(image: Uint8Array): EspLayout {
   if (image.length < ESP_HEADER_SIZE || image[0] !== ESP_IMAGE_MAGIC) throw new FactoryProfileError('Not an ESP32 app image.')
   const segmentCount = image[1]!
   if (segmentCount === 0 || segmentCount > 16) throw new FactoryProfileError(`ESP32 image claims ${segmentCount} segments.`)
-  const hashAppended = image[23] === 1
+  // esptool writes 0 or 1; anything else means the header is not what we think it is
+  const hashFlag = image[23]
+  if (hashFlag !== 0 && hashFlag !== 1) throw new FactoryProfileError(`ESP32 image has an unknown hash flag ${hashFlag}.`)
+  const hashAppended = hashFlag === 1
   const segments: EspLayout['segments'] = []
   let o = ESP_HEADER_SIZE
   for (let s = 0; s < segmentCount; s++) {
@@ -174,20 +177,50 @@ const UF2_MAGIC_START1 = 0x9E5D5157
 const UF2_MAGIC_END = 0x0AB16F30
 const UF2_DATA_OFFSET = 32
 const UF2_FLAG_NOT_MAIN_FLASH = 0x00000001
+const UF2_FLAG_FAMILY_ID = 0x00002000
+const UF2_MAX_PAYLOAD = 476
 
-interface Uf2Block { fileOffset: number, address: number, size: number }
+interface Uf2Block { fileOffset: number, address: number, size: number, family: number }
 
+/**
+ * Main-flash blocks of a UF2 file, after checking it is whole: every block numbered once, the
+ * count agreed, and no two blocks writing the same flash. Checked per family ID, because one file
+ * may carry several images (RP2350 files add an absolute-address block, for example).
+ */
 function parseUf2(image: Uint8Array): Uf2Block[] {
   if (image.length === 0 || image.length % UF2_BLOCK !== 0) throw new FactoryProfileError('Not a UF2 file.')
   const blocks: Uf2Block[] = []
+  const streams = new Map<number, { numBlocks: number, seen: Set<number> }>()
   for (let o = 0; o < image.length; o += UF2_BLOCK) {
     if (readU32(image, o) !== UF2_MAGIC_START0 || readU32(image, o + 4) !== UF2_MAGIC_START1
       || readU32(image, o + UF2_BLOCK - 4) !== UF2_MAGIC_END)
       throw new FactoryProfileError(`UF2 block at ${o} has a bad magic.`)
-    if (readU32(image, o + 8) & UF2_FLAG_NOT_MAIN_FLASH) continue
+    const flags = readU32(image, o + 8)
+    const blockNo = readU32(image, o + 20)
+    const numBlocks = readU32(image, o + 24)
+    const family = flags & UF2_FLAG_FAMILY_ID ? readU32(image, o + 28) : 0
+    let stream = streams.get(family)
+    if (!stream) streams.set(family, stream = { numBlocks, seen: new Set() })
+    if (numBlocks === 0 || numBlocks !== stream.numBlocks)
+      throw new FactoryProfileError(`UF2 block at ${o} disagrees on the number of blocks in the file.`)
+    if (blockNo >= numBlocks || stream.seen.has(blockNo))
+      throw new FactoryProfileError(`UF2 block number ${blockNo} is out of range or repeated.`)
+    stream.seen.add(blockNo)
+    if (flags & UF2_FLAG_NOT_MAIN_FLASH) continue
     const size = readU32(image, o + 16)
-    if (size > 476) throw new FactoryProfileError(`UF2 block at ${o} claims ${size} payload bytes.`)
-    blocks.push({ fileOffset: o, address: readU32(image, o + 12), size })
+    if (size > UF2_MAX_PAYLOAD) throw new FactoryProfileError(`UF2 block at ${o} claims ${size} payload bytes.`)
+    blocks.push({ fileOffset: o, address: readU32(image, o + 12), size, family })
+  }
+  for (const [family, stream] of streams) {
+    if (stream.seen.size !== stream.numBlocks)
+      throw new FactoryProfileError(`UF2 file is missing ${stream.numBlocks - stream.seen.size} blocks of family 0x${family.toString(16)}.`)
+  }
+  blocks.sort((a, b) => a.family - b.family || a.address - b.address)
+  for (let i = 1; i < blocks.length; i++) {
+    const prev = blocks[i - 1]!
+    const b = blocks[i]!
+    if (prev.family === b.family && prev.address + prev.size > b.address)
+      throw new FactoryProfileError(`UF2 blocks overlap at 0x${b.address.toString(16)}.`)
   }
   return blocks
 }
@@ -199,15 +232,15 @@ function parseUf2(image: Uint8Array): Uf2Block[] {
  */
 export function patchUf2(original: Uint8Array, payload: Uint8Array): Uint8Array {
   const image = original.slice()
-  const blocks = parseUf2(image).sort((a, b) => a.address - b.address)
+  const blocks = parseUf2(image) // sorted by family, then address
   if (blocks.length === 0) throw new FactoryProfileError('UF2 file has no flash blocks.')
 
-  // Flatten into contiguous runs so a slot that spans blocks is found and patched as one
+  // Flatten each family's flash into contiguous runs so a slot that spans blocks is found and patched as one
   const runs: Array<{ address: number, blocks: Uf2Block[] }> = []
   for (const b of blocks) {
     const last = runs[runs.length - 1]
     const tail = last?.blocks[last.blocks.length - 1]
-    if (last && tail && tail.address + tail.size === b.address) last.blocks.push(b)
+    if (last && tail && tail.family === b.family && tail.address + tail.size === b.address) last.blocks.push(b)
     else runs.push({ address: b.address, blocks: [b] })
   }
 

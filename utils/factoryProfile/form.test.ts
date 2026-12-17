@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { encodeFactoryProfile } from './encode'
 import {
-  base64ToBytes, emptyProfileForm, fitLogo, formToProfile, FormError, parseFormFile, rgbaToXbm, serializeForm,
+  base64ToBytes, emptyProfileForm, fitLogo, formToProfile, FormError, invertXbm, parseFormFile, rgbaToXbm, serializeForm,
+  type ProfileForm,
 } from './form'
 import { validateFactoryProfile } from './validate'
 
@@ -54,7 +55,7 @@ describe('formToProfile', () => {
   })
 
   it('needs both coordinates for a fixed position and scales them by 1e7', () => {
-    const f = { ...emptyProfileForm(), name: 'X', fixedLatitude: 39.7, fixedLongitude: null }
+    const f: ProfileForm = { ...emptyProfileForm(), name: 'X', fixedLatitude: 39.7, fixedLongitude: null }
     expect(formToProfile(f).fixedPosition).toBeUndefined()
     f.fixedLongitude = -84.19
     expect(formToProfile(f).fixedPosition).toEqual({ latitudeI: 397000000, longitudeI: -841900000 })
@@ -76,8 +77,35 @@ describe('formToProfile', () => {
 
 describe('profile files', () => {
   it('round-trips a form', () => {
-    const f = { ...emptyProfileForm(), name: 'Club', region: 3, adminKeys: ['abc='] }
+    const f = { ...emptyProfileForm(), name: 'Club', region: 3, adminKeys: ['abc=', '', ''] }
+    f.channels = [{ name: 'Ev', psk: 'AQ==', positionPrecision: 13, uplinkEnabled: true, downlinkEnabled: false }]
+    f.logo = { width: 8, height: 1, xbm: 'AQ==' }
     expect(parseFormFile(serializeForm(f))).toEqual(f)
+  })
+
+  const fileWith = (form: Record<string, unknown>) => JSON.stringify({ format: 'meshtastic-factory-profile', version: 1, form })
+
+  it('always gives three admin key slots, so each input has a place to write', () => {
+    expect(parseFormFile(fileWith({ adminKeys: ['abc='] })).adminKeys).toEqual(['abc=', '', ''])
+    expect(parseFormFile(fileWith({})).adminKeys).toEqual(['', '', ''])
+  })
+
+  // A hand-edited file must not put values the form can't show (or the encoder can't take) into the profile
+  it.each<[string, Record<string, unknown>]>([
+    ['a region given as text', { region: 'US' }],
+    ['a number that is not finite', { hopLimit: 'Infinity' }],
+    ['a switch given as text', { txEnabled: 'false' }],
+    ['a missing managed flag', { isManaged: null }],
+    ['four admin keys', { adminKeys: ['a', 'b', 'c', 'd'] }],
+    ['an admin key that is not text', { adminKeys: [1] }],
+    ['a channel key that is not text', { channels: [{ name: 'A', psk: 1, positionPrecision: null, uplinkEnabled: false, downlinkEnabled: false }] }],
+    ['a channel missing its switches', { channels: [{ name: 'A', psk: 'AQ==', positionPrecision: null }] }],
+    ['nine channels', { channels: Array.from({ length: 9 }, () => ({ name: '', psk: 'AQ==', positionPrecision: null, uplinkEnabled: false, downlinkEnabled: false })) }],
+    ['a logo with a text width', { logo: { width: '8', height: 1, xbm: 'AQ==' } }],
+    ['an unknown font size', { splashFontSize: 3 }],
+    ['a name that is not text', { name: 42 }],
+  ])('refuses %s', (_label, form) => {
+    expect(() => parseFormFile(fileWith(form))).toThrow(/invalid value for/)
   })
 
   it('fills fields missing from an older file with defaults and ignores unknown ones', () => {
@@ -117,6 +145,20 @@ describe('rgbaToXbm', () => {
     const rgba = Uint8Array.from([0, 0, 0, 0, 255, 255, 255, 255]) // transparent black, opaque white
     expect(Array.from(rgbaToXbm(rgba, 2, 1))).toEqual([0x00])
     expect(Array.from(rgbaToXbm(rgba, 2, 1, 128, true))).toEqual([0x03])
+  })
+})
+
+describe('invertXbm', () => {
+  it('flips every pixel and keeps the row padding clear', () => {
+    // 10x2: two bytes a row, the second holding pixels 8 and 9 in its low bits
+    const blank = new Uint8Array(4)
+    expect(Array.from(invertXbm(blank, 10, 2))).toEqual([0xFF, 0x03, 0xFF, 0x03])
+    const logo = Uint8Array.of(0x81, 0x02, 0x7E, 0x01)
+    expect(Array.from(invertXbm(invertXbm(logo, 10, 2), 10, 2))).toEqual(Array.from(logo))
+  })
+
+  it('refuses data that does not match the size', () => {
+    expect(() => invertXbm(new Uint8Array(3), 10, 2)).toThrow(FormError)
   })
 })
 

@@ -153,7 +153,7 @@ describe('patchEsp32AppImage', () => {
 
   it('refuses an image that is already corrupt', async () => {
     const img = buildEspImage([rodataWithSlot()])
-    img[40] ^= 0xFF
+    img[40] = img[40]! ^ 0xFF
     await expect(patchEsp32AppImage(img, payload)).rejects.toThrow(/failed its own checksum/)
   })
 
@@ -169,6 +169,12 @@ describe('patchEsp32AppImage', () => {
 
   it('refuses firmware without a slot', async () => {
     await expect(patchEsp32AppImage(buildEspImage([new Uint8Array(500)]), payload)).rejects.toThrow(/no empty factory profile slot/)
+  })
+
+  it('refuses a hash flag other than 0 or 1', async () => {
+    const img = buildEspImage([rodataWithSlot()], false)
+    img[23] = 2 // would otherwise be read as "no hash" and the image patched anyway
+    await expect(patchEsp32AppImage(img, payload)).rejects.toThrow(/unknown hash flag 2/)
   })
 })
 
@@ -224,5 +230,54 @@ describe('patchUf2', () => {
 
   it('refuses firmware without a slot', () => {
     expect(() => patchUf2(buildUf2(new Uint8Array(256 * 4), 0), payload)).toThrow(/no empty factory profile slot/)
+  })
+
+  // A damaged or spliced file must not be patched and handed out as if it were whole
+  describe('refuses a file that is not whole', () => {
+    const flash = new Uint8Array(256 * 30)
+    flash.set(emptySlot(), 512)
+    const setBlockU32 = (uf2: Uint8Array, block: number, field: number, v: number) =>
+      new DataView(uf2.buffer).setUint32(block * 512 + field, v, true)
+
+    it('a missing block', () => {
+      expect(() => patchUf2(buildUf2(flash, 0x1000).slice(0, 29 * 512), payload)).toThrow(/missing 1 blocks/)
+    })
+    it('a repeated block number', () => {
+      const uf2 = buildUf2(flash, 0x1000)
+      setBlockU32(uf2, 5, 20, 4)
+      expect(() => patchUf2(uf2, payload)).toThrow(/block number 4 is out of range or repeated/)
+    })
+    it('a block number past the count', () => {
+      const uf2 = buildUf2(flash, 0x1000)
+      setBlockU32(uf2, 29, 20, 30)
+      expect(() => patchUf2(uf2, payload)).toThrow(/block number 30 is out of range/)
+    })
+    it('blocks that disagree on the count', () => {
+      const uf2 = buildUf2(flash, 0x1000)
+      setBlockU32(uf2, 7, 24, 31)
+      expect(() => patchUf2(uf2, payload)).toThrow(/disagrees on the number of blocks/)
+    })
+    it('blocks that write the same flash', () => {
+      const uf2 = buildUf2(flash, 0x1000)
+      setBlockU32(uf2, 20, 12, 0x1000 + 19 * 256 + 128)
+      expect(() => patchUf2(uf2, payload)).toThrow(/overlap/)
+    })
+  })
+
+  it('keeps each family to itself', () => {
+    // RP2350 files carry an extra absolute-address block in its own family, numbered on its own
+    const flash = new Uint8Array(256 * 30)
+    flash.set(emptySlot(), 512)
+    const main = buildUf2(flash, 0x10000000, 0xE48BFF59)
+    const absolute = buildUf2(new Uint8Array(256).fill(0xEF), 0x10000000, 0xE48BFF57)
+    const uf2 = new Uint8Array(absolute.length + main.length)
+    uf2.set(absolute)
+    uf2.set(main, absolute.length)
+
+    const patched = patchUf2(uf2, payload)
+    const expectedFlash = flash.slice()
+    fillSlot(expectedFlash, 512, payload)
+    expect(Buffer.from(patched.subarray(0, 512)).equals(Buffer.from(absolute))).toBe(true)
+    expect(Buffer.from(patched.subarray(512)).equals(Buffer.from(buildUf2(expectedFlash, 0x10000000, 0xE48BFF59)))).toBe(true)
   })
 })

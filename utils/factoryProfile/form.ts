@@ -74,7 +74,7 @@ export function emptyProfileForm(): ProfileForm {
     region: null, modemPreset: null, channelNum: null, hopLimit: null, txEnabled: null, txPower: null, ignoreMqtt: null, okToMqtt: null,
     role: null, rebroadcastMode: null, nodeInfoBroadcastSecs: null, tzdef: '',
     gpsMode: null, positionBroadcastSecs: null, smartPosition: null, fixedLatitude: null, fixedLongitude: null, fixedAltitude: null,
-    isManaged: false, adminKeys: [], bluetoothFixedPin: null,
+    isManaged: false, adminKeys: ['', '', ''], bluetoothFixedPin: null,
     wifiEnabled: null, wifiSsid: '', wifiPsk: '',
     mqttEnabled: null, mqttAddress: '', mqttUsername: '', mqttPassword: '', mqttRoot: '', mqttEncryption: null, mqttTls: null,
     channels: [], cannedMessages: '', ringtone: '', splashText: '', splashFontSize: 1, logo: null,
@@ -210,6 +210,58 @@ export function serializeForm(f: ProfileForm): string {
   return JSON.stringify({ format: PROFILE_FILE_FORMAT, version: 1, form: f }, null, 2)
 }
 
+// What each form field may hold, so a hand-edited or foreign file can't put a string where the form expects a number.
+type FieldKind = 'text' | 'flag' | 'number?' | 'flag?' | 'fontSize' | 'adminKeys' | 'channels' | 'logo'
+const FIELD_KINDS: { [K in keyof ProfileForm]: FieldKind } = {
+  name: 'text', longName: 'text', shortName: 'text',
+  region: 'number?', modemPreset: 'number?', channelNum: 'number?', hopLimit: 'number?', txEnabled: 'flag?', txPower: 'number?',
+  ignoreMqtt: 'flag?', okToMqtt: 'flag?',
+  role: 'number?', rebroadcastMode: 'number?', nodeInfoBroadcastSecs: 'number?', tzdef: 'text',
+  gpsMode: 'number?', positionBroadcastSecs: 'number?', smartPosition: 'flag?',
+  fixedLatitude: 'number?', fixedLongitude: 'number?', fixedAltitude: 'number?',
+  isManaged: 'flag', adminKeys: 'adminKeys', bluetoothFixedPin: 'number?',
+  wifiEnabled: 'flag?', wifiSsid: 'text', wifiPsk: 'text',
+  mqttEnabled: 'flag?', mqttAddress: 'text', mqttUsername: 'text', mqttPassword: 'text', mqttRoot: 'text', mqttEncryption: 'flag?', mqttTls: 'flag?',
+  channels: 'channels', cannedMessages: 'text', ringtone: 'text', splashText: 'text', splashFontSize: 'fontSize', logo: 'logo',
+}
+export const ADMIN_KEY_SLOTS = 3
+const MAX_CHANNELS = 8
+
+const isText = (v: unknown): v is string => typeof v === 'string'
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+function readChannel(v: unknown): ChannelForm | undefined {
+  const c = v as Partial<ChannelForm> | null
+  if (typeof c !== 'object' || c === null || !isText(c.name) || !isText(c.psk)) return undefined
+  if (!(c.positionPrecision === null || isNumber(c.positionPrecision))) return undefined
+  if (typeof c.uplinkEnabled !== 'boolean' || typeof c.downlinkEnabled !== 'boolean') return undefined
+  return { name: c.name, psk: c.psk, positionPrecision: c.positionPrecision, uplinkEnabled: c.uplinkEnabled, downlinkEnabled: c.downlinkEnabled }
+}
+
+function readField(kind: FieldKind, v: unknown): { ok: boolean, value?: unknown } {
+  switch (kind) {
+    case 'text': return { ok: isText(v), value: v }
+    case 'flag': return { ok: typeof v === 'boolean', value: v }
+    case 'number?': return { ok: v === null || isNumber(v), value: v }
+    case 'flag?': return { ok: v === null || typeof v === 'boolean', value: v }
+    case 'fontSize': return { ok: v === 0 || v === 1 || v === 2, value: v }
+    case 'adminKeys': {
+      const ok = Array.isArray(v) && v.length <= ADMIN_KEY_SLOTS && v.every(isText)
+      return { ok, value: ok ? [...v, '', '', ''].slice(0, ADMIN_KEY_SLOTS) : undefined }
+    }
+    case 'channels': {
+      const channels = Array.isArray(v) && v.length <= MAX_CHANNELS ? v.map(readChannel) : undefined
+      return { ok: !!channels && channels.every(Boolean), value: channels }
+    }
+    case 'logo': {
+      if (v === null) return { ok: true, value: null }
+      const l = v as Partial<LogoForm> | null
+      const ok = typeof l === 'object' && l !== null && Number.isInteger(l.width) && Number.isInteger(l.height) && isText(l.xbm)
+      return { ok, value: ok ? { width: l.width, height: l.height, xbm: l.xbm } : undefined }
+    }
+  }
+}
+
 export function parseFormFile(text: string): ProfileForm {
   let data: unknown
   try {
@@ -218,13 +270,16 @@ export function parseFormFile(text: string): ProfileForm {
   catch {
     throw new FormError('Not a profile file.')
   }
-  const d = data as { format?: string, version?: number, form?: Partial<ProfileForm> }
+  const d = data as { format?: string, version?: number, form?: Record<string, unknown> }
   if (d?.format !== PROFILE_FILE_FORMAT || d.version !== 1 || typeof d.form !== 'object' || d.form === null)
     throw new FormError('Not a profile file, or from a newer version of the flasher.')
   const base = emptyProfileForm()
   const merged = { ...base } as Record<string, unknown>
   for (const key of Object.keys(base) as Array<keyof ProfileForm>) {
-    if (key in d.form) merged[key] = d.form[key]
+    if (!(key in d.form)) continue
+    const { ok, value } = readField(FIELD_KINDS[key], d.form[key])
+    if (!ok) throw new FormError(`The profile file has an invalid value for ${key}.`)
+    merged[key] = value
   }
   return merged as unknown as ProfileForm
 }
@@ -249,6 +304,16 @@ export function rgbaToXbm(rgba: Uint8ClampedArray | Uint8Array, width: number, h
       if (on) out[y * rowBytes + (x >> 3)]! |= 1 << (x & 7)
     }
   }
+  return out
+}
+
+/** Flip every pixel of an XBM image. The spare bits that pad each row to whole bytes stay clear. */
+export function invertXbm(xbm: Uint8Array, width: number, height: number): Uint8Array {
+  const rowBytes = Math.ceil(width / 8)
+  if (xbm.length !== rowBytes * height) throw new FormError('Image data does not match its size.')
+  const out = xbm.map(b => ~b & 0xFF)
+  const lastByteMask = 0xFF >> (rowBytes * 8 - width)
+  for (let y = 0; y < height; y++) out[y * rowBytes + rowBytes - 1]! &= lastByteMask
   return out
 }
 

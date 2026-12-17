@@ -158,6 +158,8 @@ import { computed } from 'vue'
 import { useDeviceStore } from '../../stores/deviceStore'
 import { useFirmwareStore } from '../../stores/firmwareStore'
 import { useFactoryProfileStore } from '../../stores/factoryProfileStore'
+import { useToastStore } from '../../stores/toastStore'
+import { useI18n } from 'vue-i18n'
 import { artifactArchForDevice } from '~/utils/prBuild'
 import type { DeviceHardware } from '~/types/api'
 import ReleaseNotes from './ReleaseNotes.vue'
@@ -166,6 +168,8 @@ import NrfBootloaderNotice from './NrfBootloaderNotice.vue'
 const deviceStore = useDeviceStore()
 const firmwareStore = useFirmwareStore()
 const profileStore = useFactoryProfileStore()
+const toastStore = useToastStore()
+const { t } = useI18n()
 
 const variantTargets = computed<DeviceHardware[]>(() => {
   const selected = deviceStore.$state.selectedTarget
@@ -240,6 +244,14 @@ const downloadUf2FileFsForTarget = async (target?: DeviceHardware) => {
   catch (error) {
     console.error('Error extracting UF2:', error)
     firmwareStore.trackFlashError(error)
+    // With custom settings the file is built here, so a failure has to be shown; nothing else reports it
+    if (profileStore.isActive) {
+      toastStore.addToast({
+        type: 'error',
+        title: t('profile.download_failed'),
+        message: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
 }
 

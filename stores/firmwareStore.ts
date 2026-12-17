@@ -6,7 +6,7 @@ import {
 } from 'esptool-js'
 import { saveAs } from 'file-saver'
 import { applyProfileToEspApp, applyProfileToEspFactory, applyProfileToUf2, DEFAULT_APP_OFFSET, profiledFileName } from '~/utils/factoryProfile/apply'
-import { useFactoryProfileStore } from './factoryProfileStore'
+import { type FactoryProfileSnapshot, useFactoryProfileStore } from './factoryProfileStore'
 import { mande } from 'mande'
 import { defineStore } from 'pinia'
 import type { Terminal } from '@xterm/xterm'
@@ -597,6 +597,7 @@ export const useFirmwareStore = defineStore('firmware', {
       return `${getFirmwareBaseUrl(this.selectedFirmware.id)}/${fileName}`
     },
     async downloadUf2FileSystem(searchRegex: RegExp, arch?: string) {
+      const profile = useFactoryProfileStore().snapshotForFlash()
       let source: Blob | undefined = this.hasFirmwareFile ? this.selectedFile : undefined
       if (!source && this.selectedFirmware?.prBuild && arch) {
         source = await this.getPrArchZip(arch)
@@ -610,24 +611,23 @@ export const useFirmwareStore = defineStore('firmware', {
       if (!entry) {
         throw new Error(`Could not find file with pattern ${searchRegex} in zip`)
       }
-      const profiled = await this.withFactoryProfileUf2(entry.blob, entry.filename)
+      const profiled = await this.withFactoryProfileUf2(entry.blob, entry.filename, profile)
       saveAs(profiled.blob, profiled.fileName)
     },
     /** Fetch a release UF2, write the active factory profile into it, and save it. */
     async downloadProfiledReleaseUf2(fileName: string) {
+      const profile = useFactoryProfileStore().snapshotForFlash()
       const url = this.getReleaseFileUrl(fileName)
       if (!url) throw new Error('No release selected to download a UF2 from')
       const response = await fetch(url)
       if (!response.ok) throw new Error(`Could not download ${fileName} (HTTP ${response.status} from ${url})`)
-      const profiled = await this.withFactoryProfileUf2(await response.blob(), fileName)
+      const profiled = await this.withFactoryProfileUf2(await response.blob(), fileName, profile)
       saveAs(profiled.blob, profiled.fileName)
     },
-    async withFactoryProfileUf2(blob: Blob, fileName: string): Promise<{ blob: Blob, fileName: string }> {
-      const profileStore = useFactoryProfileStore()
-      const payload = profileStore.payloadForFlash()
-      if (!payload || !profileStore.profile) return { blob, fileName }
-      const patched = applyProfileToUf2(new Uint8Array(await blob.arrayBuffer()), payload)
-      return { blob: new Blob([patched as BlobPart], { type: 'application/octet-stream' }), fileName: profiledFileName(fileName, profileStore.profile.name) }
+    async withFactoryProfileUf2(blob: Blob, fileName: string, profile: FactoryProfileSnapshot | null): Promise<{ blob: Blob, fileName: string }> {
+      if (!profile) return { blob, fileName }
+      const patched = applyProfileToUf2(new Uint8Array(await blob.arrayBuffer()), profile.payload)
+      return { blob: new Blob([patched as BlobPart], { type: 'application/octet-stream' }), fileName: profiledFileName(fileName, profile.name) }
     },
     async setFirmwareFile(file: File) {
       this.selectedFile = file
@@ -653,6 +653,7 @@ export const useFirmwareStore = defineStore('firmware', {
 
       try {
         console.log(`Legacy update flash: ${fileName} at offset 0x10000`)
+        const profile = useFactoryProfileStore().snapshotForFlash()
         this.port = await navigator.serial.requestPort({})
         this.isConnected = true
         this.port.ondisconnect = () => {
@@ -660,9 +661,12 @@ export const useFirmwareStore = defineStore('firmware', {
         }
         const transport = new Transport(this.port, true)
         const espLoader = await this.connectEsp32(transport, terminal)
-        const content = await this.withFactoryProfile(await this.fetchBinaryContent(fileName), 'app')
-        const fileArray = [{ data: content, address: 0x10000 }]
-        validateEspFlashWriteBounds(fileArray, this.partitionScheme)
+        const fileArray = await this.prepareOrRelease(transport, async () => {
+          const content = await this.withFactoryProfile(await this.fetchBinaryContent(fileName), 'app', profile)
+          const files = [{ data: content, address: 0x10000 }]
+          validateEspFlashWriteBounds(files, this.partitionScheme)
+          return files
+        })
         this.isFlashing = true
         const flashOptions: FlashOptions = {
           fileArray,
@@ -851,6 +855,7 @@ export const useFirmwareStore = defineStore('firmware', {
       this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: false })
 
       try {
+        const profile = useFactoryProfileStore().snapshotForFlash()
         const filesToFlash: Array<{ data: string, address: number }> = []
         const fileDescriptions: string[] = []
 
@@ -860,8 +865,12 @@ export const useFirmwareStore = defineStore('firmware', {
           appFile = this.findAppFileByConvention()
         }
         const appOffset = this.getPartitionOffset(PARTITION_NAMES.APP0)
+        // The app image is what carries the custom settings: without it they would be silently left out
+        if (profile && !(appFile && appOffset !== undefined)) {
+          throw new Error('Custom settings need the app image, and this release does not list one for this device.')
+        }
         if (appFile && appOffset !== undefined) {
-          const appContent = await this.withFactoryProfile(await this.fetchBinaryContent(appFile.name), 'app')
+          const appContent = await this.withFactoryProfile(await this.fetchBinaryContent(appFile.name), 'app', profile)
           filesToFlash.push({ data: appContent, address: appOffset })
           fileDescriptions.push('Flashing app')
           console.log(`App0: ${appFile.name} at offset 0x${appOffset.toString(16)}`)
@@ -943,13 +952,17 @@ export const useFirmwareStore = defineStore('firmware', {
       this.trackFlashStart(selectedTarget, { method: 'esptool', cleanInstall: true })
 
       try {
+        const profile = useFactoryProfileStore().snapshotForFlash()
         const filesToFlash: Array<{ data: string, address: number }> = []
         const fileDescriptions: string[] = []
 
         // Find the factory binary (combined binary for clean install)
         const factoryFile = this.findFactoryFile()
+        if (profile && !factoryFile) {
+          throw new Error('Custom settings need the factory image, and this release does not list one for this device.')
+        }
         if (factoryFile) {
-          const appContent = await this.withFactoryProfile(await this.fetchBinaryContent(factoryFile.name), 'factory')
+          const appContent = await this.withFactoryProfile(await this.fetchBinaryContent(factoryFile.name), 'factory', profile)
           filesToFlash.push({ data: appContent, address: 0x00 })
           fileDescriptions.push('Flashing factory app')
           console.log(`Factory: ${factoryFile.name} at offset 0x00`)
@@ -1161,6 +1174,7 @@ export const useFirmwareStore = defineStore('firmware', {
         if (this.selectedFile && !this.isZipFile) {
           throw new Error('Full erase and install requires a release zip or firmware selected from the release list. A single uploaded .bin file cannot provide all three flash images.')
         }
+        const profile = useFactoryProfileStore().snapshotForFlash()
         this.port = await navigator.serial.requestPort({})
         this.isConnected = true
         this.port.ondisconnect = () => {
@@ -1168,9 +1182,11 @@ export const useFirmwareStore = defineStore('firmware', {
         }
         const transport = new Transport(this.port, true)
         const espLoader = await this.connectEsp32(transport, terminal)
-        const appContent = await this.withFactoryProfile(await this.fetchBinaryContent(fileName), 'factory')
-        const otaContent = await this.fetchBinaryContent(otaFileName)
-        const littleFsContent = await this.fetchBinaryContent(littleFsFileName)
+        const [appContent, otaContent, littleFsContent] = await this.prepareOrRelease(transport, async () => [
+          await this.withFactoryProfile(await this.fetchBinaryContent(fileName), 'factory', profile),
+          await this.fetchBinaryContent(otaFileName),
+          await this.fetchBinaryContent(littleFsFileName),
+        ])
 
         // Log the files being flashed
         console.log(`Legacy clean install: ${fileName} at offset 0x00`)
@@ -1243,14 +1259,23 @@ export const useFirmwareStore = defineStore('firmware', {
       }
     },
     /**
-     * Write the active factory profile, if any, into an ESP32 image: `app` is flashed at the app
+     * Write a factory profile snapshot, if any, into an ESP32 image: `app` is flashed at the app
      * partition on its own, `factory` is a merged image flashed at 0 with the app at app0's offset.
      */
-    async withFactoryProfile(content: string, layout: 'app' | 'factory'): Promise<string> {
-      const payload = useFactoryProfileStore().payloadForFlash()
-      if (!payload) return content
-      if (layout === 'app') return applyProfileToEspApp(content, payload)
-      return applyProfileToEspFactory(content, payload, this.getPartitionOffset(PARTITION_NAMES.APP0) ?? DEFAULT_APP_OFFSET)
+    async withFactoryProfile(content: string, layout: 'app' | 'factory', profile: FactoryProfileSnapshot | null): Promise<string> {
+      if (!profile) return content
+      if (layout === 'app') return applyProfileToEspApp(content, profile.payload)
+      return applyProfileToEspFactory(content, profile.payload, this.getPartitionOffset(PARTITION_NAMES.APP0) ?? DEFAULT_APP_OFFSET)
+    },
+    /** Steps between connecting and writing. If one fails, close the port so the next attempt can open it. */
+    async prepareOrRelease<T>(transport: Transport, prepare: () => Promise<T>): Promise<T> {
+      try {
+        return await prepare()
+      }
+      catch (error) {
+        await transport.disconnect().catch(() => {})
+        throw error
+      }
     },
     async fetchBinaryContent(fileName: string): Promise<string> {
       if (this.selectedFirmware?.prBuild) {
