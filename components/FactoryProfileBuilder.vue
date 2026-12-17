@@ -628,7 +628,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, defineComponent, h, nextTick, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, reactive, ref, watch, type PropType } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
 import { Download, Plus, RefreshCw, SlidersHorizontal, Trash, Upload, X } from 'lucide-vue-next'
 import { Protobuf } from '@meshtastic/core'
@@ -646,7 +646,7 @@ const inputClass = 'mt-1 w-full px-3 py-2 text-sm rounded-lg bg-surface-primary 
 
 // Yes / No / firmware default, for settings where "leave it alone" differs from "off".
 const TriState = defineComponent({
-  props: { modelValue: { type: Boolean, default: null }, label: { type: String, required: true } },
+  props: { modelValue: { type: Boolean as PropType<boolean | null>, default: null }, label: { type: String, required: true } },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
     const { t } = useI18n()
