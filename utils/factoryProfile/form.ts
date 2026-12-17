@@ -66,7 +66,23 @@ export interface ProfileForm {
   splashText: string
   splashFontSize: 0 | 1 | 2
   logo: LogoForm | null
+  // Event mode
+  eventMode: boolean
+  eventEdition: number | null
+  eventHopLimit: number | null
 }
+
+/** FirmwareEdition values for events, as meshtastic/mesh.proto lists them. */
+export const EVENT_EDITIONS = [
+  { value: 16, label: 'OPEN SAUCE' },
+  { value: 17, label: 'DEFCON' },
+  { value: 18, label: 'BURNING MAN' },
+  { value: 19, label: 'HAMVENTION' },
+  { value: 20, label: 'FAB' },
+  { value: 21, label: 'DRAGON CON' },
+  { value: 22, label: 'CCC' },
+  { value: 127, label: 'DIY EDITION' },
+] as const
 
 export function emptyProfileForm(): ProfileForm {
   return {
@@ -78,6 +94,7 @@ export function emptyProfileForm(): ProfileForm {
     wifiEnabled: null, wifiSsid: '', wifiPsk: '',
     mqttEnabled: null, mqttAddress: '', mqttUsername: '', mqttPassword: '', mqttRoot: '', mqttEncryption: null, mqttTls: null,
     channels: [], cannedMessages: '', ringtone: '', splashText: '', splashFontSize: 1, logo: null,
+    eventMode: false, eventEdition: null, eventHopLimit: null,
   }
 }
 
@@ -200,6 +217,13 @@ export function formToProfile(f: ProfileForm): FactoryProfileInput {
       ...(f.fixedAltitude !== null ? { altitude: Math.round(f.fixedAltitude) } : {}),
     }
   }
+  if (f.eventMode) {
+    // No edition encodes as VANILLA, which the validator and the firmware both refuse
+    profile.eventMode = {
+      edition: f.eventEdition ?? 0,
+      ...(f.eventHopLimit !== null ? { hopLimit: f.eventHopLimit } : {}),
+    }
+  }
   return profile
 }
 
@@ -223,6 +247,7 @@ const FIELD_KINDS: { [K in keyof ProfileForm]: FieldKind } = {
   wifiEnabled: 'flag?', wifiSsid: 'text', wifiPsk: 'text',
   mqttEnabled: 'flag?', mqttAddress: 'text', mqttUsername: 'text', mqttPassword: 'text', mqttRoot: 'text', mqttEncryption: 'flag?', mqttTls: 'flag?',
   channels: 'channels', cannedMessages: 'text', ringtone: 'text', splashText: 'text', splashFontSize: 'fontSize', logo: 'logo',
+  eventMode: 'flag', eventEdition: 'number?', eventHopLimit: 'number?',
 }
 export const ADMIN_KEY_SLOTS = 3
 const MAX_CHANNELS = 8

@@ -61,6 +61,22 @@ describe('formToProfile', () => {
     expect(formToProfile(f).fixedPosition).toEqual({ latitudeI: 397000000, longitudeI: -841900000 })
   })
 
+  it('writes event mode only when it is switched on, with an explicit zero hop limit kept', () => {
+    const f: ProfileForm = { ...emptyProfileForm(), name: 'X', eventEdition: 19, eventHopLimit: 4 }
+    expect(formToProfile(f).eventMode).toBeUndefined()
+    f.eventMode = true
+    expect(formToProfile(f).eventMode).toEqual({ edition: 19, hopLimit: 4 })
+    f.eventHopLimit = 0
+    expect(formToProfile(f).eventMode).toEqual({ edition: 19, hopLimit: 0 })
+    f.eventHopLimit = null
+    expect(formToProfile(f).eventMode).toEqual({ edition: 19 })
+  })
+
+  it('reports event mode switched on without an edition instead of writing a stock edition', () => {
+    const f = { ...emptyProfileForm(), name: 'X', eventMode: true }
+    expect(validateFactoryProfile(formToProfile(f)).join('\n')).toMatch(/needs an event edition/)
+  })
+
   it('produces a profile that validates and encodes', () => {
     const f = emptyProfileForm()
     Object.assign(f, {
@@ -80,6 +96,8 @@ describe('profile files', () => {
     const f = { ...emptyProfileForm(), name: 'Club', region: 3, adminKeys: ['abc=', '', ''] }
     f.channels = [{ name: 'Ev', psk: 'AQ==', positionPrecision: 13, uplinkEnabled: true, downlinkEnabled: false }]
     f.logo = { width: 8, height: 1, xbm: 'AQ==' }
+    expect(parseFormFile(serializeForm(f))).toEqual(f)
+    Object.assign(f, { eventMode: true, eventEdition: 17, eventHopLimit: 0 })
     expect(parseFormFile(serializeForm(f))).toEqual(f)
   })
 
@@ -104,6 +122,8 @@ describe('profile files', () => {
     ['a logo with a text width', { logo: { width: '8', height: 1, xbm: 'AQ==' } }],
     ['an unknown font size', { splashFontSize: 3 }],
     ['a name that is not text', { name: 42 }],
+    ['event mode given as text', { eventMode: 'true' }],
+    ['an event edition given as text', { eventEdition: 'HAMVENTION' }],
   ])('refuses %s', (_label, form) => {
     expect(() => parseFormFile(fileWith(form))).toThrow(/invalid value for/)
   })
@@ -112,6 +132,7 @@ describe('profile files', () => {
     const f = parseFormFile(JSON.stringify({ format: 'meshtastic-factory-profile', version: 1, form: { name: 'Old', bogus: 1 } }))
     expect(f.name).toBe('Old')
     expect(f.channels).toEqual([])
+    expect(f.eventMode).toBe(false)
     expect('bogus' in f).toBe(false)
   })
 

@@ -141,6 +141,54 @@
               </div>
             </details>
 
+            <!-- Event mode -->
+            <details class="rounded-lg border border-theme p-3">
+              <summary class="cursor-pointer font-semibold">
+                {{ $t('profile.section_event') }}
+              </summary>
+              <p class="mt-1 text-theme-muted">
+                {{ $t('profile.event_help') }}
+              </p>
+              <label class="mt-2 flex items-center gap-2">
+                <input
+                  v-model="form.eventMode"
+                  type="checkbox"
+                >
+                {{ $t('profile.event_mode') }}
+              </label>
+              <div
+                v-if="form.eventMode"
+                class="mt-2 grid gap-2 sm:grid-cols-2"
+              >
+                <label>{{ $t('profile.event_edition') }}
+                  <select
+                    v-model="form.eventEdition"
+                    :class="inputClass"
+                  >
+                    <option
+                      :value="null"
+                      disabled
+                    >{{ $t('profile.event_edition_pick') }}</option>
+                    <option
+                      v-for="o in EVENT_EDITIONS"
+                      :key="o.value"
+                      :value="o.value"
+                    >{{ o.label }}</option>
+                  </select>
+                </label>
+                <label>{{ $t('profile.event_hop_limit') }}
+                  <input
+                    v-model.number="numbers.eventHopLimit"
+                    type="number"
+                    min="0"
+                    max="7"
+                    :class="inputClass"
+                    :placeholder="$t('profile.default')"
+                  >
+                </label>
+              </div>
+            </details>
+
             <!-- Channels -->
             <details class="rounded-lg border border-theme p-3">
               <summary class="cursor-pointer font-semibold">
@@ -588,7 +636,7 @@ import { saveAs } from 'file-saver'
 import { useFactoryProfileStore } from '~/stores/factoryProfileStore'
 import { encodeFactoryProfile } from '~/utils/factoryProfile/encode'
 import {
-  base64ToBytes, bytesToBase64, fitLogo, formToProfile, invertXbm, parseFormFile, randomPsk, rgbaToXbm, serializeForm,
+  base64ToBytes, bytesToBase64, EVENT_EDITIONS, fitLogo, formToProfile, invertXbm, parseFormFile, randomPsk, rgbaToXbm, serializeForm,
 } from '~/utils/factoryProfile/form'
 import { presetAllowed, regionSupported } from '~/utils/factoryProfile/regions'
 import { PAYLOAD_MAX } from '~/utils/factoryProfile/slot'
@@ -628,7 +676,7 @@ const logoPreview = ref<HTMLCanvasElement | null>(null)
 // v-model.number gives '' for a cleared input; map that back to "default".
 const numericKeys = [
   'channelNum', 'hopLimit', 'txPower', 'nodeInfoBroadcastSecs', 'positionBroadcastSecs', 'bluetoothFixedPin',
-  'fixedLatitude', 'fixedLongitude', 'fixedAltitude',
+  'fixedLatitude', 'fixedLongitude', 'fixedAltitude', 'eventHopLimit',
 ] as const
 const numbers = reactive(Object.fromEntries(numericKeys.map(k => [k, form[k] ?? ''])) as Record<typeof numericKeys[number], number | ''>)
 watch(numbers, () => {

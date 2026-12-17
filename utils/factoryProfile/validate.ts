@@ -12,6 +12,9 @@ const HOP_MAX = 7
 const MIN_NODE_INFO_SECS = 3600
 const DEFAULT_PRESET = 0 // LONG_FAST, what an absent modem_preset decodes to
 const MAX_BLUETOOTH_PIN = 999999 // the nRF52 stack only takes six digits
+// FirmwareEdition 16 to 126 are events and 127 is the DIY catch-all; below 16 are stock and project editions
+const FIRST_EVENT_EDITION = 16
+const LAST_EDITION = 127
 
 // Curve25519 low-order points, as Curve25519::isWeakPoint() lists them (top bit of the last byte ignored).
 // CryptoEngine refuses these as peer keys, so an admin holding one could never authenticate.
@@ -156,6 +159,15 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   if (pos) {
     if (Math.abs(pos.latitudeI) > 900000000) errors.push('Latitude must be between -90 and 90 degrees.')
     if (Math.abs(pos.longitudeI) > 1800000000) errors.push('Longitude must be between -180 and 180 degrees.')
+  }
+
+  const ev = p.eventMode
+  if (ev) {
+    if (ev.hopLimit !== undefined && !(Number.isInteger(ev.hopLimit) && ev.hopLimit >= 0 && ev.hopLimit <= HOP_MAX))
+      errors.push(`Event hop limit must be between 0 and ${HOP_MAX}.`)
+    // An event image reporting a stock or project edition would hide the event from clients
+    if (!(Number.isInteger(ev.edition) && ev.edition >= FIRST_EVENT_EDITION && ev.edition <= LAST_EDITION))
+      errors.push('Event mode needs an event edition.')
   }
   return errors
 }

@@ -196,6 +196,14 @@ export interface FixedPositionInput {
   altitude?: number
 }
 
+/** Runs the image in event mode. The device can't turn it off; only flashing another image ends it. */
+export interface EventModeInput {
+  /** 0 to 7. Leave it out for the firmware's event default of 3. */
+  hopLimit?: number
+  /** The FirmwareEdition the node reports, 16 or above (an event edition). */
+  edition: number
+}
+
 /** Plain-object profile. Leave a key out to keep the firmware default; include it (even as 0/false) to set it. */
 export interface FactoryProfileInput {
   name: string
@@ -208,6 +216,7 @@ export interface FactoryProfileInput {
   splash?: OemSplashInput
   fixedPosition?: FixedPositionInput
   ringtone?: string
+  eventMode?: EventModeInput
 }
 
 const field = (number: number, localName: string, fieldKind: DescField['fieldKind'], extra: Partial<DescField> = {}): DescField =>
@@ -233,6 +242,14 @@ const FixedPositionDesc: DescMessage = {
   ],
 }
 
+const EventModeDesc: DescMessage = {
+  typeName: 'meshtastic.FactoryProfile.EventMode',
+  fields: [
+    field(1, 'hopLimit', 'scalar', { scalar: S.UINT32 }),
+    field(2, 'edition', 'enum'),
+  ],
+}
+
 function factoryProfileDesc(): DescMessage {
   return {
     typeName: 'meshtastic.FactoryProfile',
@@ -248,6 +265,7 @@ function factoryProfileDesc(): DescMessage {
       field(9, 'splash', 'message', { message: OemSplashDesc }),
       field(10, 'fixedPosition', 'message', { message: FixedPositionDesc }),
       field(11, 'ringtone', 'scalar', { scalar: S.STRING }),
+      field(12, 'eventMode', 'message', { message: EventModeDesc }),
     ],
   }
 }

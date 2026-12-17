@@ -64,6 +64,15 @@ describe('encodeFactoryProfile', () => {
       + '01181020022a040102030452150d40bda9171520a0d1cd18fbffffffffffffffff01')
   })
 
+  it('encodes event mode as its own message and keeps an explicit zero hop limit', () => {
+    // version (0801), name "E" (120145), event_mode = 12 (62) { hop_limit = 1 (08), edition = 2 (10) }
+    expect(hex(encodeFactoryProfile({ name: 'E', eventMode: { hopLimit: 4, edition: 19 } }))).toBe('0801' + '120145' + '6204' + '0804' + '1013')
+    // hop_limit has explicit presence: 0 is a hop limit, so it has to reach the firmware
+    expect(hex(encodeFactoryProfile({ name: 'E', eventMode: { hopLimit: 0, edition: 17 } }))).toBe('0801' + '120145' + '6204' + '0800' + '1011')
+    // Left out, the firmware uses its event default of 3
+    expect(hex(encodeFactoryProfile({ name: 'E', eventMode: { edition: 127 } }))).toBe('0801' + '120145' + '6202' + '107f')
+  })
+
   it('rejects a key that is not in the schema instead of dropping it', () => {
     expect(() => encodeFactoryProfile({ name: 'X', config: { lora: { txEnabeld: false } } })).toThrow(/txEnabeld: is not a field/)
   })
@@ -142,6 +151,13 @@ describe('validateFactoryProfile', () => {
     ['logo bytes short', { name: 'X', splash: { imageWidth: 50, imageHeight: 28, imageXbm: new Uint8Array(195) } }, /needs 196/],
     ['latitude past pole', { name: 'X', fixedPosition: { latitudeI: 900000001, longitudeI: 0 } }, /Latitude/],
     ['longitude past dateline', { name: 'X', fixedPosition: { latitudeI: 0, longitudeI: -1800000001 } }, /Longitude/],
+    // Mirrors test_event_mode_bounds in meshtastic/firmware test/test_factory_profile/test_main.cpp
+    ['event mode without an edition', { name: 'X', eventMode: { edition: 0 } }, /needs an event edition/],
+    ['event mode with a project edition', { name: 'X', eventMode: { edition: 1 } }, /needs an event edition/],
+    ['event mode with edition 15', { name: 'X', eventMode: { edition: 15 } }, /needs an event edition/],
+    ['event mode past the last edition', { name: 'X', eventMode: { edition: 128 } }, /needs an event edition/],
+    ['event hop limit 8', { name: 'X', eventMode: { hopLimit: 8, edition: 19 } }, /Event hop limit/],
+    ['fractional event hop limit', { name: 'X', eventMode: { hopLimit: 2.5, edition: 19 } }, /Event hop limit/],
   ]
   it.each([
     ['US slot 104 on LONG_FAST', { region: 1, usePreset: true, channelNum: 104 }],
@@ -162,6 +178,9 @@ describe('validateFactoryProfile', () => {
       moduleConfig: { mqtt: { address: 'x'.repeat(63), username: 'x'.repeat(63), password: 'x'.repeat(31), root: 'x'.repeat(31) } },
     }],
     ['explicit zero overrides and versions', { name: 'X', config: { version: 0, lora: { overrideDutyCycle: false, overrideFrequency: 0 } } }],
+    ['the first event edition with hop limit 0', { name: 'X', eventMode: { hopLimit: 0, edition: 16 } }],
+    ['the DIY edition with hop limit 7', { name: 'X', eventMode: { hopLimit: 7, edition: 127 } }],
+    ['event mode without a hop limit', { name: 'X', eventMode: { edition: 19 } }],
   ])('accepts %s', (_label, profile) => {
     expect(validateFactoryProfile(profile)).toEqual([])
   })
