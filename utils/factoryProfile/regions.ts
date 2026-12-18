@@ -68,6 +68,11 @@ export function regionLicensedOnly(region: number): boolean {
   return LICENSED_REGIONS.includes(regionName(region))
 }
 
+/** Whether any region a profile may set offers the preset; the others are retired or amateur-only. */
+export function presetOffered(preset: number): boolean {
+  return Object.values(REGIONS).some(reg => reg.profile.presets.includes(presetName(preset) ?? ''))
+}
+
 /** Whether the firmware's profile for this region offers the preset. */
 export function presetAllowed(region: number, preset: number): boolean {
   return REGIONS[regionName(region)]?.profile.presets.includes(presetName(preset) ?? '') ?? false

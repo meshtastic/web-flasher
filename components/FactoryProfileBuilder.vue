@@ -638,7 +638,7 @@ import { encodeFactoryProfile } from '~/utils/factoryProfile/encode'
 import {
   base64ToBytes, bytesToBase64, EVENT_EDITIONS, fitLogo, formToProfile, invertXbm, parseFormFile, randomPsk, rgbaToXbm, serializeForm,
 } from '~/utils/factoryProfile/form'
-import { presetAllowed, regionSupported } from '~/utils/factoryProfile/regions'
+import { presetAllowed, presetOffered, regionSupported } from '~/utils/factoryProfile/regions'
 import { PAYLOAD_MAX } from '~/utils/factoryProfile/slot'
 import { REFUSED_REBROADCAST_MODES, REFUSED_ROLES, validateFactoryProfile } from '~/utils/factoryProfile/validate'
 
@@ -698,7 +698,7 @@ function enumOptions(e: Record<string, string | number>, exclude: number[] = [])
 const Cfg = Protobuf.Config
 const regionOptions = enumOptions(Cfg.Config_LoRaConfig_RegionCode as unknown as Record<string, number>).filter(o => regionSupported(o.value))
 const allPresets = enumOptions(Cfg.Config_LoRaConfig_ModemPreset as unknown as Record<string, number>)
-const presetOptions = computed(() => allPresets.filter(o => form.region === null || presetAllowed(form.region, o.value)))
+const presetOptions = computed(() => allPresets.filter(o => form.region === null ? presetOffered(o.value) : presetAllowed(form.region, o.value)))
 // The firmware refuses router and retired roles in a profile; don't offer them
 const roleOptions = enumOptions(Cfg.Config_DeviceConfig_Role as unknown as Record<string, number>, [...REFUSED_ROLES])
 const rebroadcastOptions = enumOptions(Cfg.Config_DeviceConfig_RebroadcastMode as unknown as Record<string, number>, [...REFUSED_REBROADCAST_MODES])

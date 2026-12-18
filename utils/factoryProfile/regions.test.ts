@@ -1,6 +1,6 @@
 import { Protobuf } from '@meshtastic/core'
 import { describe, expect, it } from 'vitest'
-import { frequencySlotCount, presetAllowed, REGIONS, regionLicensedOnly, regionSupported } from './regions'
+import { frequencySlotCount, presetAllowed, presetOffered, REGIONS, regionLicensedOnly, regionSupported } from './regions'
 
 // Printed from the firmware's own table (RDEF rows, RegionProfile, modemPresetToParams() and
 // RadioInterface::frequencySlotCount() in meshtastic/firmware src/mesh/RadioInterface.cpp) for every region and
@@ -61,6 +61,14 @@ describe('region table', () => {
   it.each(FIRMWARE_LICENSED)('treats %s as licensed only', (region) => {
     expect(regionSupported(regionCode(region))).toBe(false)
     expect(regionLicensedOnly(regionCode(region))).toBe(true)
+  })
+
+  it('offers, without a region, only the presets some region a profile may set offers', () => {
+    const offered = new Set(Object.values(FIRMWARE_SLOTS).flatMap(slots => Object.keys(slots)))
+    for (const preset of allPresets)
+      expect(presetOffered(preset), Protobuf.Config.Config_LoRaConfig_ModemPreset[preset]).toBe(offered.has(Protobuf.Config.Config_LoRaConfig_ModemPreset[preset]!))
+    expect(presetOffered(presetCode('VERY_LONG_SLOW'))).toBe(false)
+    expect(presetOffered(presetCode('TINY_FAST'))).toBe(false)
   })
 
   it('knows no slots for an unset or unknown region', () => {
