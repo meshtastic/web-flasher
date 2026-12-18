@@ -68,15 +68,15 @@ function isEmptySlotAt(b: Uint8Array, o: number): boolean {
 }
 
 /**
- * Offset of the one unfilled slot in `image`. Throws if there is none (firmware too old, or
- * already patched) or more than one (never expected; refusing beats patching the wrong one).
+ * Offset of the one unfilled slot in `image`. Throws if there is none (firmware too old, built
+ * without one, or already patched) or more than one (never expected; refusing beats patching the wrong one).
  */
 export function findEmptySlot(image: Uint8Array): number {
   const found: number[] = []
   for (let o = image.indexOf(MAGIC[0]!); o !== -1; o = image.indexOf(MAGIC[0]!, o + 1)) {
     if (isEmptySlotAt(image, o)) found.push(o)
   }
-  if (found.length === 0) throw new FactoryProfileError('This firmware has no empty factory profile slot. It may be too old to take a profile.')
+  if (found.length === 0) throw new FactoryProfileError('This firmware has no empty factory profile slot. It may be too old to take a profile, or built for a board with no flash to spare for one.')
   if (found.length > 1) throw new FactoryProfileError(`Found ${found.length} factory profile slots; expected exactly one.`)
   return found[0]!
 }
@@ -263,7 +263,7 @@ export function patchUf2(original: Uint8Array, payload: Uint8Array): Uint8Array 
       if (!(e instanceof FactoryProfileError) || !e.message.startsWith('This firmware has no')) throw e
     }
   }
-  if (matches === 0 || !target) throw new FactoryProfileError('This firmware has no empty factory profile slot. It may be too old to take a profile.')
+  if (matches === 0 || !target) throw new FactoryProfileError('This firmware has no empty factory profile slot. It may be too old to take a profile, or built for a board with no flash to spare for one.')
   if (matches > 1) throw new FactoryProfileError(`Found ${matches} factory profile slots; expected exactly one.`)
 
   fillSlot(target.flat, target.offset, payload)
