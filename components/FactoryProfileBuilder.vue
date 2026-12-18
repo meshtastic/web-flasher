@@ -640,7 +640,7 @@ import {
 } from '~/utils/factoryProfile/form'
 import { presetAllowed, regionSupported } from '~/utils/factoryProfile/regions'
 import { PAYLOAD_MAX } from '~/utils/factoryProfile/slot'
-import { validateFactoryProfile } from '~/utils/factoryProfile/validate'
+import { REFUSED_ROLES, validateFactoryProfile } from '~/utils/factoryProfile/validate'
 
 const inputClass = 'mt-1 w-full px-3 py-2 text-sm rounded-lg bg-surface-primary border border-theme text-theme focus:outline-none focus:ring-2 focus:ring-meshtastic/60 focus:border-meshtastic'
 
@@ -699,8 +699,8 @@ const Cfg = Protobuf.Config
 const regionOptions = enumOptions(Cfg.Config_LoRaConfig_RegionCode as unknown as Record<string, number>).filter(o => regionSupported(o.value))
 const allPresets = enumOptions(Cfg.Config_LoRaConfig_ModemPreset as unknown as Record<string, number>)
 const presetOptions = computed(() => allPresets.filter(o => form.region === null || presetAllowed(form.region, o.value)))
-// Router roles are refused by the firmware in a profile; don't offer them
-const roleOptions = enumOptions(Cfg.Config_DeviceConfig_Role as unknown as Record<string, number>, [2, 9, 11])
+// The firmware refuses router and retired roles in a profile; don't offer them
+const roleOptions = enumOptions(Cfg.Config_DeviceConfig_Role as unknown as Record<string, number>, [...REFUSED_ROLES])
 const rebroadcastOptions = enumOptions(Cfg.Config_DeviceConfig_RebroadcastMode as unknown as Record<string, number>)
 const gpsModeOptions = enumOptions(Cfg.Config_PositionConfig_GpsMode as unknown as Record<string, number>)
 

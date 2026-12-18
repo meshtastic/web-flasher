@@ -2,13 +2,22 @@
 // so a bad profile is caught in the form instead of being silently ignored on the device.
 // The firmware checks everything again; a profile it rejects is dropped whole, so catch what we can here.
 
+import { Protobuf } from '@meshtastic/core'
 import type { FactoryProfileInput } from './encode'
 import { frequencySlotCount, presetAllowed, regionSupported } from './regions'
 
 const ROUTER = 2
-const ROUTER_LATE = 11
+const ROUTER_CLIENT = 3
+const REPEATER = 4
 const LOST_AND_FOUND = 9
+const ROUTER_LATE = 11
+/** Roles the firmware refuses in a profile: router roles, and the deprecated ones AdminModule turns into CLIENT. */
+export const REFUSED_ROLES: readonly number[] = [ROUTER, ROUTER_CLIENT, REPEATER, LOST_AND_FOUND, ROUTER_LATE]
+const KNOWN_ONLY = 3
+// Channels::adminChannel, compared the way the firmware's strcasecmp does (ASCII letters only)
+const ADMIN_CHANNEL = /^admin$/i
 const HOP_MAX = 7
+const UINT32_MAX = 2 ** 32 - 1
 const MIN_NODE_INFO_SECS = 3600
 const DEFAULT_PRESET = 0 // LONG_FAST, which the device runs when the profile sets no preset
 const MAX_BLUETOOTH_PIN = 999999 // the nRF52 stack only takes six digits
@@ -57,10 +66,22 @@ const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- walks untyped nested config objects
 type Obj = Record<string, any>
 
+const Cfg = Protobuf.Config
+
 export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   const errors: string[] = []
   const text = (label: string, v: unknown, max: number) => {
     if (typeof v === 'string' && utf8Bytes(v) > max) errors.push(`${label} is ${utf8Bytes(v)} bytes; the limit is ${max}.`)
+  }
+  // Bounds the firmware's field sizes set, which can be narrower than the wire type the encoder checks
+  const whole = (label: string, v: unknown, min: number, max: number) => {
+    if (v !== undefined && !(Number.isInteger(v) && (v as number) >= min && (v as number) <= max))
+      errors.push(`${label} must be a whole number from ${min} to ${max}.`)
+  }
+  // The firmware refuses a value past the last one it knows; the bundled schema is what the form offers
+  const known = (label: string, v: unknown, values: Record<number, string>) => {
+    if (v !== undefined && !(Number.isInteger(v) && typeof values[v as number] === 'string'))
+      errors.push(`${label} ${String(v)} is not one this flasher knows.`)
   }
   text('Profile name', p.name, LIMITS.name)
   if (!p.name?.trim()) errors.push('Profile name is required.')
@@ -72,11 +93,17 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   const cfg = (p.config ?? {}) as Obj
   const mod = (p.moduleConfig ?? {}) as Obj
   const device = cfg.device as Obj | undefined
-  if (device?.role !== undefined && [ROUTER, ROUTER_LATE, LOST_AND_FOUND].includes(device.role))
-    errors.push('Router, Router Late and Lost and Found roles cannot be set by a profile.')
+  known('Role', device?.role, Cfg.Config_DeviceConfig_Role)
+  if (device?.role !== undefined && REFUSED_ROLES.includes(device.role))
+    errors.push('Router, Router Late, Lost and Found and the retired Router Client and Repeater roles cannot be set by a profile.')
+  known('Rebroadcast mode', device?.rebroadcastMode, Cfg.Config_DeviceConfig_RebroadcastMode)
+  whole('NodeInfo broadcast interval', device?.nodeInfoBroadcastSecs, 0, UINT32_MAX)
   if (device?.nodeInfoBroadcastSecs && device.nodeInfoBroadcastSecs < MIN_NODE_INFO_SECS)
     errors.push(`NodeInfo broadcast interval must be at least ${MIN_NODE_INFO_SECS} seconds.`)
   text('Time zone', device?.tzdef, LIMITS.tzdef)
+  const position = cfg.position as Obj | undefined
+  whole('Position broadcast interval', position?.positionBroadcastSecs, 0, UINT32_MAX)
+  known('GPS mode', position?.gpsMode, Cfg.Config_PositionConfig_GpsMode)
   const network = cfg.network as Obj | undefined
   text('Wi-Fi network name', network?.wifiSsid, LIMITS.wifiSsid)
   text('Wi-Fi password', network?.wifiPsk, LIMITS.wifiPsk)
@@ -85,12 +112,18 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   text('MQTT username', mqtt?.username, LIMITS.mqttUsername)
   text('MQTT password', mqtt?.password, LIMITS.mqttPassword)
   text('MQTT root topic', mqtt?.root, LIMITS.mqttRoot)
-  const pin = (cfg.bluetooth as Obj | undefined)?.fixedPin
+  const bluetooth = cfg.bluetooth as Obj | undefined
+  known('Bluetooth pairing mode', bluetooth?.mode, Cfg.Config_BluetoothConfig_PairingMode)
+  const pin = bluetooth?.fixedPin
   if (pin !== undefined && !(Number.isInteger(pin) && pin >= 0 && pin <= MAX_BLUETOOTH_PIN))
     errors.push('Bluetooth PIN must be a whole number of up to six digits.')
 
   const lora = cfg.lora as Obj | undefined
-  if (lora?.hopLimit !== undefined && lora.hopLimit > HOP_MAX) errors.push(`Hop limit must be ${HOP_MAX} or less.`)
+  known('Modem preset', lora?.modemPreset, Cfg.Config_LoRaConfig_ModemPreset)
+  whole('Hop limit', lora?.hopLimit, 0, HOP_MAX)
+  // The firmware stores TX power in a signed byte and the frequency slot in 16 bits; more fails its decode
+  whole('TX power', lora?.txPower, -128, 127)
+  whole('Frequency slot', lora?.channelNum, 0, 65535)
   if (lora?.channelNum && !lora.region) errors.push('A frequency slot needs a region.')
   if (lora?.region && !regionSupported(lora.region)) {
     errors.push('This region is not supported by the firmware.')
@@ -118,18 +151,23 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
     if (adminKeys.length === 0) errors.push('Managed mode needs at least one admin key.')
     if (!lora?.region) errors.push('Managed mode needs a region: without one the device never makes its keys or transmits.')
     if (lora?.txEnabled === false) errors.push('Managed mode needs transmit on, or the admin never gets a reply.')
+    // Known Only drops messages from nodes the device hasn't met, and a new device has met nobody
+    if (device?.rebroadcastMode === KNOWN_ONLY)
+      errors.push('Managed mode cannot use Known Only rebroadcast: a new device would drop every message from the admin.')
   }
 
   const channels = (p.channels ?? []) as Obj[]
   if (channels.length > LIMITS.channels) errors.push(`At most ${LIMITS.channels} channels.`)
+  // Remote admin arrives on the primary channel, and the firmware refuses admin on a channel with this name
+  if (typeof channels[0]?.name === 'string' && ADMIN_CHANNEL.test(channels[0].name))
+    errors.push('The primary channel cannot be named "admin": the firmware would refuse every remote admin message on it.')
   channels.forEach((ch, i) => {
     const label = `Channel ${i}`
     text(`${label} name`, ch.name, LIMITS.channelName)
     const psk: Uint8Array | undefined = ch.psk
     if (!psk || ![1, 16, 32].includes(psk.length)) errors.push(`${label} key must be 1, 16 or 32 bytes.`)
     else if (psk.length === 1 && psk[0] === 0) errors.push(`${label} key turns encryption off, which a profile cannot do.`)
-    const precision = ch.moduleSettings?.positionPrecision
-    if (precision !== undefined && precision > 32) errors.push(`${label} position precision must be 32 or less.`)
+    whole(`${label} position precision`, ch.moduleSettings?.positionPrecision, 0, 32)
   })
 
   const s = p.splash
