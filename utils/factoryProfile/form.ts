@@ -304,6 +304,8 @@ export function parseFormFile(text: string): ProfileForm {
     if (!ok) throw new FormError(`The profile file has an invalid value for ${key}.`)
     merged[key] = value
   }
+  // Region 0 is UNSET, which the picker shows as no region
+  if (merged.region === 0) merged.region = null
   return merged as unknown as ProfileForm
 }
 

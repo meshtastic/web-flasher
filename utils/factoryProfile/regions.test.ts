@@ -1,10 +1,10 @@
 import { Protobuf } from '@meshtastic/core'
 import { describe, expect, it } from 'vitest'
-import { frequencySlotCount, presetAllowed, presetOffered, REGIONS, regionLicensedOnly, regionSupported } from './regions'
+import { frequencySlotCount, presetAllowed, presetOffered, REGIONS, regionLicensedOnly, regionNeedsWideRadio, regionSupported } from './regions'
 
 // Printed from the firmware's own table (RDEF rows, RegionProfile, modemPresetToParams() and
-// RadioInterface::frequencySlotCount() in meshtastic/firmware src/mesh/RadioInterface.cpp) for every region and
-// every preset it offers. The firmware refuses a profile whose preset its region doesn't offer, or whose slot is
+// RadioInterface::frequencySlotCount() in meshtastic/firmware src/mesh/RadioInterface.cpp) for every region a
+// profile may set and every preset it offers. The firmware refuses a profile whose preset its region doesn't offer, or whose slot is
 // past the region's count, so a builder that drifts from this either refuses good profiles or writes profiles the
 // device drops. Reprint it when the firmware's table changes.
 const FIRMWARE_SLOTS: Record<string, Record<string, number>> = {
@@ -34,9 +34,11 @@ const FIRMWARE_SLOTS: Record<string, Record<string, number>> = {
   KZ_863: { LONG_FAST: 20, LONG_SLOW: 40, MEDIUM_SLOW: 20, MEDIUM_FAST: 20, SHORT_SLOW: 20, SHORT_FAST: 20, LONG_MODERATE: 40, SHORT_TURBO: 10, LONG_TURBO: 10, MEDIUM_TURBO: 10 },
   NP_865: { LONG_FAST: 12, LONG_SLOW: 24, MEDIUM_SLOW: 12, MEDIUM_FAST: 12, SHORT_SLOW: 12, SHORT_FAST: 12, LONG_MODERATE: 24, SHORT_TURBO: 6, LONG_TURBO: 6, MEDIUM_TURBO: 6 },
   BR_902: { LONG_FAST: 22, LONG_SLOW: 44, MEDIUM_SLOW: 22, MEDIUM_FAST: 22, SHORT_SLOW: 22, SHORT_FAST: 22, LONG_MODERATE: 44, SHORT_TURBO: 11, LONG_TURBO: 11, MEDIUM_TURBO: 11 },
-  LORA_24: { LONG_FAST: 103, LONG_SLOW: 206, MEDIUM_SLOW: 103, MEDIUM_FAST: 103, SHORT_SLOW: 103, SHORT_FAST: 103, LONG_MODERATE: 206, SHORT_TURBO: 51, LONG_TURBO: 51, MEDIUM_TURBO: 51 },
 }
 const FIRMWARE_LICENSED = ['ITU1_2M', 'ITU2_2M', 'ITU3_2M', 'ITU2_125CM', 'ITU1_70CM', 'ITU2_70CM', 'ITU3_70CM']
+// The firmware's wideLora regions. A board without a 2.4 GHz radio refuses them, and the flasher can't tell which
+// boards have one, so a profile from the flasher never sets one.
+const FIRMWARE_WIDE = ['LORA_24']
 
 const regionCode = (name: string) => Protobuf.Config.Config_LoRaConfig_RegionCode[name as keyof typeof Protobuf.Config.Config_LoRaConfig_RegionCode] as number
 const presetCode = (name: string) => Protobuf.Config.Config_LoRaConfig_ModemPreset[name as keyof typeof Protobuf.Config.Config_LoRaConfig_ModemPreset] as number
@@ -51,6 +53,7 @@ describe('region table', () => {
     const code = regionCode(region)
     expect(regionSupported(code)).toBe(true)
     expect(regionLicensedOnly(code)).toBe(false)
+    expect(regionNeedsWideRadio(code)).toBe(false)
     for (const preset of allPresets) {
       const name = Protobuf.Config.Config_LoRaConfig_ModemPreset[preset]!
       expect(presetAllowed(code, preset), `${region} ${name}`).toBe(name in slots)
@@ -61,6 +64,11 @@ describe('region table', () => {
   it.each(FIRMWARE_LICENSED)('treats %s as licensed only', (region) => {
     expect(regionSupported(regionCode(region))).toBe(false)
     expect(regionLicensedOnly(regionCode(region))).toBe(true)
+  })
+
+  it.each(FIRMWARE_WIDE)('refuses %s, which needs a 2.4 GHz radio', (region) => {
+    expect(regionSupported(regionCode(region))).toBe(false)
+    expect(regionNeedsWideRadio(regionCode(region))).toBe(true)
   })
 
   it('offers, without a region, only the presets some region a profile may set offers', () => {

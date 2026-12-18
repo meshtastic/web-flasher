@@ -126,6 +126,22 @@ describe('profile files', () => {
 
   const fileWith = (form: Record<string, unknown>) => JSON.stringify({ format: 'meshtastic-factory-profile', version: 1, form })
 
+  // The picker shows region 0 (UNSET) as no region, and then offers only presets some region allows. A file holding
+  // one of the others must be refused, not encoded unseen: the device would keep a retired or amateur-only preset.
+  it.each([2, 14, 15])('refuses imported preset %i, which the picker hides when there is no region', (modemPreset) => {
+    for (const region of [null, 0]) {
+      const f = parseFormFile(fileWith({ name: 'X', region, modemPreset }))
+      expect(f.region).toBeNull()
+      expect(validateFactoryProfile(formToProfile(f)).join(' ')).toMatch(/retired or for amateur regions only/)
+    }
+  })
+
+  it('reads region 0 as no region', () => {
+    const f = parseFormFile(fileWith({ name: 'X', region: 0, modemPreset: 16 }))
+    expect(f.region).toBeNull()
+    expect(validateFactoryProfile(formToProfile(f))).toEqual([])
+  })
+
   it('always gives three admin key slots, so each input has a place to write', () => {
     expect(parseFormFile(fileWith({ adminKeys: ['abc='] })).adminKeys).toEqual(['abc=', '', ''])
     expect(parseFormFile(fileWith({})).adminKeys).toEqual(['', '', ''])

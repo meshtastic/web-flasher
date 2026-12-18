@@ -4,7 +4,7 @@
 
 import { Protobuf } from '@meshtastic/core'
 import type { FactoryProfileInput } from './encode'
-import { frequencySlotCount, presetAllowed, regionLicensedOnly, regionSupported } from './regions'
+import { frequencySlotCount, presetAllowed, presetOffered, regionLicensedOnly, regionNeedsWideRadio, regionSupported } from './regions'
 
 const ROUTER = 2
 const ROUTER_CLIENT = 3
@@ -136,6 +136,9 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   if (lora?.region && regionLicensedOnly(lora.region)) {
     errors.push('This region is for licensed amateur operators only, which a profile cannot set.')
   }
+  else if (lora?.region && regionNeedsWideRadio(lora.region)) {
+    errors.push('A profile cannot set the 2.4 GHz region, because the flasher can\'t tell which boards have a 2.4 GHz radio. Set it from the app after flashing.')
+  }
   else if (lora?.region && !regionSupported(lora.region)) {
     errors.push('This region is not supported by the firmware.')
   }
@@ -151,6 +154,12 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
       if (slots !== undefined && lora.channelNum > slots)
         errors.push(`Frequency slot must be between 1 and ${slots} for this region and preset.`)
     }
+  }
+  else {
+    // Without a region the picker offers only presets some region allows, so an imported file must keep to them too
+    const preset = lora?.modemPreset
+    if (typeof Cfg.Config_LoRaConfig_ModemPreset[preset] === 'string' && !presetOffered(preset))
+      errors.push('This modem preset is retired or for amateur regions only, so a profile cannot set it.')
   }
   const sec = cfg.security as Obj | undefined
   const adminKeys: Uint8Array[] = sec?.adminKey ?? []

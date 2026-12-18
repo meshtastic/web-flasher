@@ -221,6 +221,14 @@ describe('validateFactoryProfile', () => {
     ['retired VERY_LONG_SLOW', { name: 'X', config: { lora: { region: 1, modemPreset: 2 } } }, /not allowed/],
     ['UA_868, unknown to the firmware', { name: 'X', config: { lora: { region: 15 } } }, /not supported/],
     ['ITU2_2M, an amateur band', { name: 'X', config: { lora: { region: 28 } } }, /licensed amateur operators only/],
+    // The flasher can't tell which boards have a 2.4 GHz radio, and one without it throws the whole profile out
+    ['LORA_24', { name: 'X', config: { lora: { region: 13 } } }, /cannot set the 2.4 GHz region/],
+    ['LORA_24 with MEDIUM_TURBO', { name: 'X', config: { lora: { region: 13, modemPreset: 16 } } }, /cannot set the 2.4 GHz region/],
+    // Without a region the picker offers only presets some region a profile may set allows
+    ['retired VERY_LONG_SLOW without a region', { name: 'X', config: { lora: { modemPreset: 2 } } }, /retired or for amateur regions only/],
+    ['amateur TINY_FAST without a region', { name: 'X', config: { lora: { modemPreset: 14 } } }, /retired or for amateur regions only/],
+    ['amateur TINY_SLOW without a region', { name: 'X', config: { lora: { modemPreset: 15 } } }, /retired or for amateur regions only/],
+    ['VERY_LONG_SLOW with the region UNSET', { name: 'X', config: { lora: { region: 0, modemPreset: 2 } } }, /retired or for amateur regions only/],
     // EU_866 only offers the LITE presets, so the stock LONG_FAST the device falls back to is refused there
     ['EU_866 without a preset', { name: 'X', config: { lora: { region: 29 } } }, /needs a modem preset/],
     ['LITE_FAST in EU_868', { name: 'X', config: { lora: { region: 3, modemPreset: 10 } } }, /preset is not allowed/],
@@ -275,11 +283,14 @@ describe('validateFactoryProfile', () => {
     ['US slot 104 on LONG_FAST', { region: 1, modemPreset: 0, channelNum: 104 }],
     ['US slot 52 on SHORT_TURBO', { region: 1, modemPreset: 8, channelNum: 52 }],
     ['EU_868 slot 1', { region: 3, channelNum: 1 }],
-    ['LORA_24 slot 103 on LONG_FAST (812.5 kHz channels)', { region: 13, channelNum: 103 }],
     ['BR_902 slot 22 on LONG_FAST', { region: 26, modemPreset: 0, channelNum: 22 }],
     ['EU_866 slot 4 on LITE_FAST', { region: 29, modemPreset: 10, channelNum: 4 }],
     ['EU_N_868 slot 3 on NARROW_SLOW', { region: 32, modemPreset: 13, channelNum: 3 }],
     ['US slot 104 with the default preset', { region: 1, channelNum: 104 }],
+    ['MEDIUM_TURBO without a region', { modemPreset: 16 }],
+    ['LITE_FAST without a region, which only EU_866 offers', { modemPreset: 10 }],
+    ['NARROW_SLOW without a region, which only EU_N_868 offers', { modemPreset: 13 }],
+    ['LONG_FAST with the region UNSET', { region: 0, modemPreset: 0 }],
   ])('accepts %s', (_label, lora) => {
     expect(validateFactoryProfile({ name: 'X', config: { lora } })).toEqual([])
   })
