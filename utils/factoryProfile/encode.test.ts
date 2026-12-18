@@ -198,6 +198,9 @@ describe('validateFactoryProfile', () => {
     ['unknown GPS mode', { name: 'X', config: { position: { gpsMode: 3 } } }, /GPS mode 3/],
     ['unknown Bluetooth pairing mode', { name: 'X', config: { bluetooth: { mode: 3 } } }, /pairing mode 3/],
     ['unknown preset without a region', { name: 'X', config: { lora: { modemPreset: 99 } } }, /Modem preset 99/],
+    // One past the firmware's last role and preset (CLIENT_BASE and MEDIUM_TURBO)
+    ['role 13', { name: 'X', config: { device: { role: 13 } } }, /Role 13 is not one/],
+    ['preset 17', { name: 'X', config: { lora: { modemPreset: 17 } } }, /Modem preset 17 is not one/],
     ['fractional preset', { name: 'X', config: { lora: { modemPreset: 0.5 } } }, /Modem preset 0.5/],
     // Firmware field sizes: TX power is a signed byte and the frequency slot 16 bits, so more fails its decode
     ['TX power 128', { name: 'X', config: { lora: { txPower: 128 } } }, /TX power must be a whole number from -128 to 127/],
@@ -217,13 +220,19 @@ describe('validateFactoryProfile', () => {
     ['SHORT_TURBO in EU_868', { name: 'X', config: { lora: { region: 3, modemPreset: 8 } } }, /not allowed/],
     ['retired VERY_LONG_SLOW', { name: 'X', config: { lora: { region: 1, modemPreset: 2 } } }, /not allowed/],
     ['UA_868, unknown to the firmware', { name: 'X', config: { lora: { region: 15 } } }, /not supported/],
+    ['ITU2_2M, an amateur band', { name: 'X', config: { lora: { region: 28 } } }, /licensed amateur operators only/],
+    // EU_866 only offers the LITE presets, so the stock LONG_FAST the device falls back to is refused there
+    ['EU_866 without a preset', { name: 'X', config: { lora: { region: 29 } } }, /needs a modem preset/],
+    ['LITE_FAST in EU_868', { name: 'X', config: { lora: { region: 3, modemPreset: 10 } } }, /preset is not allowed/],
+    ['EU_866 slot 5 on LITE_FAST (0.4 MHz spacing)', { name: 'X', config: { lora: { region: 29, modemPreset: 10, channelNum: 5 } } }, /between 1 and 4/],
     ['short admin key', { name: 'X', config: { security: { adminKey: [new Uint8Array(31)] } } }, /31 bytes/],
     ['four admin keys', { name: 'X', config: { security: { adminKey: Array.from({ length: 4 }, () => new Uint8Array(32)) } } }, /At most 3/],
     ['managed without key', { name: 'X', config: { security: { isManaged: true } } }, /Managed mode needs at least one admin key/],
     ['managed without region', { name: 'X', config: { security: { isManaged: true, adminKey: [key7] } } }, /Managed mode needs a region/],
     ['managed with TX off', { name: 'X', config: { lora: { region: 1, txEnabled: false }, security: { isManaged: true, adminKey: [key7] } } }, /transmit on/],
-    // Known Only drops messages from nodes the device hasn't met, and a newly flashed device has met no admin
-    ['managed with Known Only rebroadcast', { name: 'X', config: { lora: { region: 1 }, device: { rebroadcastMode: 3 }, security: { isManaged: true, adminKey: [key7] } } }, /Known Only/],
+    // Known Only drops messages from nodes the device hasn't met, its own app's included, and a new device has met nobody
+    ['Known Only rebroadcast', { name: 'X', config: { device: { rebroadcastMode: 3 } } }, /Known Only rebroadcast cannot be set/],
+    ['managed with Known Only rebroadcast', { name: 'X', config: { lora: { region: 1 }, device: { rebroadcastMode: 3 }, security: { isManaged: true, adminKey: [key7] } } }, /Known Only rebroadcast cannot be set/],
     ['all-zero admin key', { name: 'X', config: { security: { adminKey: [new Uint8Array(32)] } } }, /Admin key 1 is not a usable/],
     ['weak admin key with the ignored top bit set', { name: 'X', config: { security: { adminKey: [weakWithTopBit] } } }, /not a usable/],
     ['US slot 105 with the default preset', { name: 'X', config: { lora: { region: 1, channelNum: 105 } } }, /between 1 and 104/],
@@ -246,6 +255,10 @@ describe('validateFactoryProfile', () => {
     ['primary channel named admin', { name: 'X', channels: [{ name: 'admin', psk: Uint8Array.of(1) }] }, /primary channel cannot be named/],
     ['primary channel named ADMIN', { name: 'X', channels: [{ name: 'ADMIN', psk: Uint8Array.of(1) }] }, /primary channel cannot be named/],
     ['primary channel named Admin', { name: 'X', channels: [{ name: 'Admin', psk: Uint8Array.of(1) }] }, /primary channel cannot be named/],
+    // The firmware's strings end at the first NUL, so it would read this one as "AdmIn" and refuse the profile
+    ['primary channel named AdmIn, a NUL and more', { name: 'X', channels: [{ name: 'AdmIn\0X', psk: Uint8Array.of(1) }] }, /Channel 0 name cannot contain a NUL/],
+    ['long name with a NUL', { name: 'X', longName: 'Bob\0' }, /Long name cannot contain a NUL/],
+    ['MQTT password with a NUL', { name: 'X', moduleConfig: { mqtt: { password: 'pa\0ss' } } }, /MQTT password cannot contain a NUL/],
     ['logo too wide', { name: 'X', splash: { imageWidth: 129, imageHeight: 8, imageXbm: new Uint8Array(17 * 8) } }, /between 1x1 and 128x64/],
     ['logo bytes short', { name: 'X', splash: { imageWidth: 50, imageHeight: 28, imageXbm: new Uint8Array(195) } }, /needs 196/],
     ['latitude past pole', { name: 'X', fixedPosition: { latitudeI: 900000001, longitudeI: 0 } }, /Latitude/],
@@ -263,6 +276,9 @@ describe('validateFactoryProfile', () => {
     ['US slot 52 on SHORT_TURBO', { region: 1, modemPreset: 8, channelNum: 52 }],
     ['EU_868 slot 1', { region: 3, channelNum: 1 }],
     ['LORA_24 slot 103 on LONG_FAST (812.5 kHz channels)', { region: 13, channelNum: 103 }],
+    ['BR_902 slot 22 on LONG_FAST', { region: 26, modemPreset: 0, channelNum: 22 }],
+    ['EU_866 slot 4 on LITE_FAST', { region: 29, modemPreset: 10, channelNum: 4 }],
+    ['EU_N_868 slot 3 on NARROW_SLOW', { region: 32, modemPreset: 13, channelNum: 3 }],
     ['US slot 104 with the default preset', { region: 1, channelNum: 104 }],
   ])('accepts %s', (_label, lora) => {
     expect(validateFactoryProfile({ name: 'X', config: { lora } })).toEqual([])
@@ -281,12 +297,12 @@ describe('validateFactoryProfile', () => {
     ['the DIY edition with hop limit 7', { name: 'X', eventMode: { hopLimit: 7, edition: 127 } }],
     ['TX power at the limits of a signed byte', { name: 'X', config: { lora: { txPower: -128 } } }],
     ['TX power 127', { name: 'X', config: { lora: { txPower: 127 } } }],
-    ['the last value of each enum the form offers', {
+    ['the last value of each enum the firmware knows', {
       name: 'X',
-      config: { device: { role: 10, rebroadcastMode: 5 }, position: { gpsMode: 2 }, bluetooth: { mode: 2 }, lora: { modemPreset: 8 } },
+      config: { device: { role: 12, rebroadcastMode: 5 }, position: { gpsMode: 2 }, bluetooth: { mode: 2 }, lora: { modemPreset: 16 } },
     }],
     ['managed mode with Local Only rebroadcast', { name: 'X', config: { lora: { region: 1 }, device: { rebroadcastMode: 2 }, security: { isManaged: true, adminKey: [key7] } } }],
-    ['Known Only rebroadcast without managed mode', { name: 'X', config: { device: { rebroadcastMode: 3 } } }],
+    ['None rebroadcast, the mode after Known Only', { name: 'X', config: { device: { rebroadcastMode: 4 } } }],
     ['a secondary channel named admin', { name: 'X', channels: [{ name: 'Event', psk: Uint8Array.of(1) }, { name: 'admin', psk: Uint8Array.of(1) }] }],
     ['a primary channel whose name only starts with admin', { name: 'X', channels: [{ name: 'admins', psk: Uint8Array.of(1) }] }],
     ['event mode without a hop limit', { name: 'X', eventMode: { edition: 19 } }],

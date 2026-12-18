@@ -5,14 +5,23 @@ import { Protobuf } from '@meshtastic/core'
 const STD = ['LONG_FAST', 'LONG_SLOW', 'MEDIUM_SLOW', 'MEDIUM_FAST', 'SHORT_SLOW', 'SHORT_FAST', 'LONG_MODERATE', 'SHORT_TURBO', 'LONG_TURBO', 'MEDIUM_TURBO']
 const EU868 = ['LONG_FAST', 'LONG_SLOW', 'MEDIUM_SLOW', 'MEDIUM_FAST', 'SHORT_SLOW', 'SHORT_FAST', 'LONG_MODERATE']
 
-interface Region { start: number, end: number, wide?: boolean, presets: string[] }
-const r = (start: number, end: number, presets = STD, wide = false): Region => ({ start, end, presets, wide })
+// A RegionProfile's preset list, and the spacing between slots and padding at each side of one, in MHz
+interface Profile { presets: string[], spacing: number, padding: number }
+const PROFILE_STD: Profile = { presets: STD, spacing: 0, padding: 0 }
+const PROFILE_EU868: Profile = { presets: EU868, spacing: 0, padding: 0 }
+const PROFILE_LITE: Profile = { presets: ['LITE_FAST', 'LITE_SLOW'], spacing: 0.4, padding: 0.0375 }
+const PROFILE_NARROW: Profile = { presets: ['NARROW_FAST', 'NARROW_SLOW'], spacing: 0, padding: 0.0104 }
 
-// Every region in the bundled protobufs that the firmware also knows; all use a profile with no spacing or padding.
+interface Region { start: number, end: number, profile: Profile, wide: boolean }
+const r = (start: number, end: number, profile = PROFILE_STD, wide = false): Region => ({ start, end, profile, wide })
+
+// Every region the firmware knows that a profile may set
 export const REGIONS: Record<string, Region> = {
   US: r(902, 928),
   EU_433: r(433, 434),
-  EU_868: r(869.4, 869.65, EU868),
+  EU_868: r(869.4, 869.65, PROFILE_EU868),
+  EU_866: r(865.6, 867.6, PROFILE_LITE),
+  EU_N_868: r(869.4, 869.65, PROFILE_NARROW),
   CN: r(470, 510),
   JP: r(920.5, 923.5),
   ANZ: r(915, 928),
@@ -30,13 +39,22 @@ export const REGIONS: Record<string, Region> = {
   PH_433: r(433, 434.7),
   PH_868: r(868, 869.4),
   PH_915: r(915, 918),
-  LORA_24: r(2400, 2483.5, STD, true),
+  KZ_433: r(433.075, 434.775),
+  KZ_863: r(863, 868),
+  NP_865: r(865, 868),
+  BR_902: r(902, 907.5),
+  LORA_24: r(2400, 2483.5, PROFILE_STD, true),
 }
 
+// The firmware's amateur radio regions: they need a licensed owner, which a profile can't set
+const LICENSED_REGIONS = ['ITU1_2M', 'ITU2_2M', 'ITU3_2M', 'ITU2_125CM', 'ITU1_70CM', 'ITU2_70CM', 'ITU3_70CM']
+
+// Channel width in kHz on a sub-GHz radio and on a 2.4 GHz one, as modemPresetToParams() sets it
 const BW: Record<string, [number, number]> = {
   SHORT_TURBO: [500, 1625], MEDIUM_TURBO: [500, 1625], LONG_TURBO: [500, 1625],
   SHORT_FAST: [250, 812.5], SHORT_SLOW: [250, 812.5], MEDIUM_FAST: [250, 812.5], MEDIUM_SLOW: [250, 812.5],
   LONG_FAST: [250, 812.5], LONG_MODERATE: [125, 406.25], LONG_SLOW: [125, 406.25],
+  LITE_FAST: [125, 125], LITE_SLOW: [125, 125], NARROW_FAST: [62.5, 62.5], NARROW_SLOW: [62.5, 62.5],
 }
 
 const regionName = (code: number) => (Protobuf.Config.Config_LoRaConfig_RegionCode[code] as string | undefined) ?? ''
@@ -46,9 +64,13 @@ export function regionSupported(region: number): boolean {
   return regionName(region) in REGIONS
 }
 
+export function regionLicensedOnly(region: number): boolean {
+  return LICENSED_REGIONS.includes(regionName(region))
+}
+
 /** Whether the firmware's profile for this region offers the preset. */
 export function presetAllowed(region: number, preset: number): boolean {
-  return REGIONS[regionName(region)]?.presets.includes(presetName(preset) ?? '') ?? false
+  return REGIONS[regionName(region)]?.profile.presets.includes(presetName(preset) ?? '') ?? false
 }
 
 /** Number of frequency slots, as RadioInterface::frequencySlotCount computes it; undefined when unknown. */
@@ -56,5 +78,6 @@ export function frequencySlotCount(region: number, preset = 0): number | undefin
   const reg = REGIONS[regionName(region)]
   const bw = BW[presetName(preset) ?? '']
   if (!reg || !bw) return undefined
-  return Math.round((reg.end - reg.start) / ((reg.wide ? bw[1] : bw[0]) / 1000))
+  const { spacing, padding } = reg.profile
+  return Math.round((reg.end - reg.start + spacing) / (spacing + padding * 2 + (reg.wide ? bw[1] : bw[0]) / 1000))
 }

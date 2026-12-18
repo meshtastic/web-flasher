@@ -4,7 +4,7 @@
 
 import { Protobuf } from '@meshtastic/core'
 import type { FactoryProfileInput } from './encode'
-import { frequencySlotCount, presetAllowed, regionSupported } from './regions'
+import { frequencySlotCount, presetAllowed, regionLicensedOnly, regionSupported } from './regions'
 
 const ROUTER = 2
 const ROUTER_CLIENT = 3
@@ -14,6 +14,8 @@ const ROUTER_LATE = 11
 /** Roles the firmware refuses in a profile: router roles, and the deprecated ones AdminModule turns into CLIENT. */
 export const REFUSED_ROLES: readonly number[] = [ROUTER, ROUTER_CLIENT, REPEATER, LOST_AND_FOUND, ROUTER_LATE]
 const KNOWN_ONLY = 3
+/** Rebroadcast modes the firmware refuses in a profile. */
+export const REFUSED_REBROADCAST_MODES: readonly number[] = [KNOWN_ONLY]
 // Channels::adminChannel, compared the way the firmware's strcasecmp does (ASCII letters only)
 const ADMIN_CHANNEL = /^admin$/i
 const HOP_MAX = 7
@@ -71,7 +73,10 @@ const Cfg = Protobuf.Config
 export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   const errors: string[] = []
   const text = (label: string, v: unknown, max: number) => {
-    if (typeof v === 'string' && utf8Bytes(v) > max) errors.push(`${label} is ${utf8Bytes(v)} bytes; the limit is ${max}.`)
+    if (typeof v !== 'string') return
+    // The firmware's strings end at the first NUL, so it would read less than the form shows
+    if (v.includes('\0')) errors.push(`${label} cannot contain a NUL character.`)
+    else if (utf8Bytes(v) > max) errors.push(`${label} is ${utf8Bytes(v)} bytes; the limit is ${max}.`)
   }
   // Bounds the firmware's field sizes set, which can be narrower than the wire type the encoder checks
   const whole = (label: string, v: unknown, min: number, max: number) => {
@@ -97,6 +102,9 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   if (device?.role !== undefined && REFUSED_ROLES.includes(device.role))
     errors.push('Router, Router Late, Lost and Found and the retired Router Client and Repeater roles cannot be set by a profile.')
   known('Rebroadcast mode', device?.rebroadcastMode, Cfg.Config_DeviceConfig_RebroadcastMode)
+  // Known Only drops messages from nodes the device hasn't met, its own app's included, and a new device has met nobody
+  if (REFUSED_REBROADCAST_MODES.includes(device?.rebroadcastMode))
+    errors.push('Known Only rebroadcast cannot be set by a profile: a new device has met no nodes, so it would ignore every message, even from its own app.')
   whole('NodeInfo broadcast interval', device?.nodeInfoBroadcastSecs, 0, UINT32_MAX)
   if (device?.nodeInfoBroadcastSecs && device.nodeInfoBroadcastSecs < MIN_NODE_INFO_SECS)
     errors.push(`NodeInfo broadcast interval must be at least ${MIN_NODE_INFO_SECS} seconds.`)
@@ -125,13 +133,18 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   whole('TX power', lora?.txPower, -128, 127)
   whole('Frequency slot', lora?.channelNum, 0, 65535)
   if (lora?.channelNum && !lora.region) errors.push('A frequency slot needs a region.')
-  if (lora?.region && !regionSupported(lora.region)) {
+  if (lora?.region && regionLicensedOnly(lora.region)) {
+    errors.push('This region is for licensed amateur operators only, which a profile cannot set.')
+  }
+  else if (lora?.region && !regionSupported(lora.region)) {
     errors.push('This region is not supported by the firmware.')
   }
   else if (lora?.region) {
     const preset = lora.modemPreset ?? DEFAULT_PRESET
     if (!presetAllowed(lora.region, preset)) {
-      errors.push('This modem preset is not allowed in the chosen region.')
+      errors.push(lora.modemPreset === undefined
+        ? 'This region needs a modem preset: the device would otherwise use Long Fast, which the region does not allow.'
+        : 'This modem preset is not allowed in the chosen region.')
     }
     else if (lora.channelNum) {
       const slots = frequencySlotCount(lora.region, preset)
@@ -151,9 +164,6 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
     if (adminKeys.length === 0) errors.push('Managed mode needs at least one admin key.')
     if (!lora?.region) errors.push('Managed mode needs a region: without one the device never makes its keys or transmits.')
     if (lora?.txEnabled === false) errors.push('Managed mode needs transmit on, or the admin never gets a reply.')
-    // Known Only drops messages from nodes the device hasn't met, and a new device has met nobody
-    if (device?.rebroadcastMode === KNOWN_ONLY)
-      errors.push('Managed mode cannot use Known Only rebroadcast: a new device would drop every message from the admin.')
   }
 
   const channels = (p.channels ?? []) as Obj[]
