@@ -233,6 +233,9 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
     // An event image reporting a stock or project edition would hide the event from clients
     if (!(Number.isInteger(ev.edition) && ev.edition >= FIRST_EVENT_EDITION && ev.edition <= LAST_EDITION))
       errors.push('Event mode needs an event edition.')
+    // A configured device's first event boot swaps its own radio settings for these and keeps the rest, managed mode included
+    if (!lora?.region) errors.push('Event mode needs a region: a device already set up would drop its own and go silent.')
+    if (lora?.txEnabled === false) errors.push('Event mode needs transmit on, or a managed device could not be administered.')
   }
   return errors
 }

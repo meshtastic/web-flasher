@@ -281,6 +281,9 @@ describe('validateFactoryProfile', () => {
     ['event mode past the last edition', { name: 'X', eventMode: { edition: 128 } }, /needs an event edition/],
     ['event hop limit 8', { name: 'X', eventMode: { hopLimit: 8, edition: 19 } }, /Event hop limit/],
     ['fractional event hop limit', { name: 'X', eventMode: { hopLimit: 2.5, edition: 19 } }, /Event hop limit/],
+    ['event mode without a region', { name: 'X', config: { lora: { hopLimit: 3 } }, eventMode: { edition: 19 } }, /Event mode needs a region/],
+    ['event mode without any settings', { name: 'X', eventMode: { edition: 19 } }, /Event mode needs a region/],
+    ['event mode with transmit off', { name: 'X', config: { lora: { region: 1, txEnabled: false } }, eventMode: { edition: 19 } }, /Event mode needs transmit on/],
   ]
   it.each([
     ['US slot 104 on LONG_FAST', { region: 1, modemPreset: 0, channelNum: 104 }],
@@ -307,8 +310,8 @@ describe('validateFactoryProfile', () => {
       moduleConfig: { mqtt: { address: 'x'.repeat(63), username: 'x'.repeat(63), password: 'x'.repeat(31), root: 'x'.repeat(31) } },
     }],
     ['explicit zeros and falses', { name: 'X', config: { lora: { txPower: 0, hopLimit: 0, ignoreMqtt: false }, device: { nodeInfoBroadcastSecs: 0 } } }],
-    ['the first event edition with hop limit 0', { name: 'X', eventMode: { hopLimit: 0, edition: 16 } }],
-    ['the DIY edition with hop limit 7', { name: 'X', eventMode: { hopLimit: 7, edition: 127 } }],
+    ['the first event edition with hop limit 0', { name: 'X', config: { lora: { region: 1 } }, eventMode: { hopLimit: 0, edition: 16 } }],
+    ['the DIY edition with hop limit 7', { name: 'X', config: { lora: { region: 1 } }, eventMode: { hopLimit: 7, edition: 127 } }],
     ['TX power at the limits of a signed byte', { name: 'X', config: { lora: { txPower: -128 } } }],
     ['TX power 127', { name: 'X', config: { lora: { txPower: 127 } } }],
     ['the last value of each enum the firmware knows', {
@@ -319,7 +322,8 @@ describe('validateFactoryProfile', () => {
     ['None rebroadcast, the mode after Known Only', { name: 'X', config: { device: { rebroadcastMode: 4 } } }],
     ['a secondary channel named admin', { name: 'X', channels: [{ name: 'Event', psk: Uint8Array.of(1) }, { name: 'admin', psk: Uint8Array.of(1) }] }],
     ['a primary channel whose name only starts with admin', { name: 'X', channels: [{ name: 'admins', psk: Uint8Array.of(1) }] }],
-    ['event mode without a hop limit', { name: 'X', eventMode: { edition: 19 } }],
+    ['event mode without a hop limit', { name: 'X', config: { lora: { region: 1 } }, eventMode: { edition: 19 } }],
+    ['event mode with transmit set on', { name: 'X', config: { lora: { region: 1, txEnabled: true } }, eventMode: { edition: 19 } }],
     ['an MQTT server without a login', { name: 'X', moduleConfig: { mqtt: { address: 'mqtt.example.org' } } }],
     ['the default MQTT server on its TLS port', { name: 'X', moduleConfig: { mqtt: { address: 'mqtt.meshtastic.org:8883' } } }],
   ])('accepts %s', (_label, profile) => {
