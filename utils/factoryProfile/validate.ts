@@ -23,6 +23,7 @@ const UINT32_MAX = 2 ** 32 - 1
 const MIN_NODE_INFO_SECS = 3600
 const DEFAULT_PRESET = 0 // LONG_FAST, which the device runs when the profile sets no preset
 const MAX_BLUETOOTH_PIN = 999999 // the nRF52 stack only takes six digits
+const DEFAULT_MQTT_SERVER = 'mqtt.meshtastic.org' // default_mqtt_address
 // FirmwareEdition 16 to 126 are events and 127 is the DIY catch-all; below 16 are stock and project editions
 const FIRST_EVENT_EDITION = 16
 const LAST_EDITION = 127
@@ -36,6 +37,18 @@ const WEAK_POINTS = [
   '5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157',
   'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
 ].map(h => Uint8Array.from(h.match(/../g)!, b => Number.parseInt(b, 16)))
+
+/**
+ * The firmware's MQTT::isValidConfig() takes the default server only on port 1883 or 8883, and so does its profile
+ * check. The port is read as its parseHostAndPort() reads it: after the first colon, and one outside 1 to 65535 is
+ * ignored, which leaves the default port.
+ */
+export function mqttDefaultServerPortAllowed(address: string): boolean {
+  const colon = address.indexOf(':')
+  if (colon < 0 || address.slice(0, colon) !== DEFAULT_MQTT_SERVER) return true
+  const port = Number.parseInt(address.slice(colon + 1), 10) // strtol: leading digits only, none reads as 0
+  return Number.isNaN(port) || port < 1 || port > 65535 || port === 1883 || port === 8883
+}
 
 export function isWeakAdminKey(k: Uint8Array): boolean {
   return k.length === 32 && WEAK_POINTS.some(p => p.every((b, i) => ((b ^ k[i]!) & (i === 31 ? 0x7F : 0xFF)) === 0))
@@ -123,6 +136,8 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   // With no server the device would send the login to the default public broker
   if ((mqtt?.username || mqtt?.password) && !mqtt?.address)
     errors.push('An MQTT username or password needs an MQTT server, or the device would send it to the public broker.')
+  if (typeof mqtt?.address === 'string' && !mqttDefaultServerPortAllowed(mqtt.address))
+    errors.push(`The default MQTT server (${DEFAULT_MQTT_SERVER}) only takes port 1883 or 8883.`)
   const bluetooth = cfg.bluetooth as Obj | undefined
   known('Bluetooth pairing mode', bluetooth?.mode, Cfg.Config_BluetoothConfig_PairingMode)
   const pin = bluetooth?.fixedPin

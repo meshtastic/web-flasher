@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { encodeFactoryProfile, type FactoryProfileInput, PROFILE_SETTINGS } from './encode'
-import { validateFactoryProfile } from './validate'
+import { mqttDefaultServerPortAllowed, validateFactoryProfile } from './validate'
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex')
 
@@ -200,6 +200,7 @@ describe('validateFactoryProfile', () => {
     ['unknown preset without a region', { name: 'X', config: { lora: { modemPreset: 99 } } }, /Modem preset 99/],
     ['an MQTT username without a server', { name: 'X', moduleConfig: { mqtt: { username: 'event' } } }, /needs an MQTT server/],
     ['an MQTT password without a server', { name: 'X', moduleConfig: { mqtt: { address: '', password: 'secret' } } }, /needs an MQTT server/],
+    ['the default MQTT server on port 1884', { name: 'X', moduleConfig: { mqtt: { address: 'mqtt.meshtastic.org:1884' } } }, /only takes port 1883 or 8883/],
     // One past the firmware's last role and preset (CLIENT_BASE and MEDIUM_TURBO)
     ['role 13', { name: 'X', config: { device: { role: 13 } } }, /Role 13 is not one/],
     ['preset 17', { name: 'X', config: { lora: { modemPreset: 17 } } }, /Modem preset 17 is not one/],
@@ -320,11 +321,31 @@ describe('validateFactoryProfile', () => {
     ['a primary channel whose name only starts with admin', { name: 'X', channels: [{ name: 'admins', psk: Uint8Array.of(1) }] }],
     ['event mode without a hop limit', { name: 'X', eventMode: { edition: 19 } }],
     ['an MQTT server without a login', { name: 'X', moduleConfig: { mqtt: { address: 'mqtt.example.org' } } }],
+    ['the default MQTT server on its TLS port', { name: 'X', moduleConfig: { mqtt: { address: 'mqtt.meshtastic.org:8883' } } }],
   ])('accepts %s', (_label, profile) => {
     expect(validateFactoryProfile(profile)).toEqual([])
   })
 
   it.each(cases)('rejects %s', (_label, profile, message) => {
     expect(validateFactoryProfile(profile).join('\n')).toMatch(message)
+  })
+
+  // The same addresses the firmware's test_mqtt_default_server_only_on_its_own_ports uses
+  it('takes the default MQTT server only on its own ports, reading the port as the firmware does', () => {
+    for (const address of ['mqtt.meshtastic.org:1884', 'mqtt.meshtastic.org:1', 'mqtt.meshtastic.org:65535'])
+      expect(mqttDefaultServerPortAllowed(address), address).toBe(false)
+    for (const address of [
+      'mqtt.meshtastic.org:1883',
+      'mqtt.meshtastic.org:8883',
+      'mqtt.meshtastic.org',
+      'mqtt.meshtastic.org:0',
+      'mqtt.meshtastic.org:65536',
+      'mqtt.meshtastic.org:x',
+      'mqtt.meshtastic.or:1884',
+      'mqtt.meshtastic.net:1884',
+      'mqtt.meshtastic.org.example:1884',
+      ':1884',
+    ])
+      expect(mqttDefaultServerPortAllowed(address), address).toBe(true)
   })
 })
