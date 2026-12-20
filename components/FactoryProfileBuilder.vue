@@ -51,6 +51,9 @@
             <p class="text-theme-muted">
               {{ $t('profile.intro') }}
             </p>
+            <p class="text-warning">
+              {{ $t('profile.secrets_note') }}
+            </p>
 
             <label class="block">{{ $t('profile.name') }}
               <input

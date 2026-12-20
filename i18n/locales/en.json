@@ -319,6 +319,7 @@
     "active": "Settings: {name}",
     "title": "Custom settings for this flash",
     "intro": "Settings here are written into the firmware as it is flashed. The device applies them on first boot and again after every factory reset. Anything left on Default keeps the firmware's own default.",
+    "secrets_note": "Channel keys and passwords entered here are stored unencrypted in the firmware file and in any settings file you save. Anyone you share either file with can read them.",
     "name": "Profile name",
     "name_placeholder": "e.g. Hamvention 2027",
     "default": "Default",
