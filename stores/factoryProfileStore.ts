@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { eventMode } from '~/types/resources'
 import { encodeFactoryProfile, type FactoryProfileInput } from '~/utils/factoryProfile/encode'
 import { emptyProfileForm, type ProfileForm } from '~/utils/factoryProfile/form'
 import { PAYLOAD_MAX } from '~/utils/factoryProfile/slot'
@@ -46,7 +47,8 @@ export const useFactoryProfileStore = defineStore('factoryProfile', {
     },
     /** The encoded profile for one flash. Throws rather than flashing a profile the firmware would reject. */
     snapshotForFlash(): FactoryProfileSnapshot | null {
-      if (!this.profile) return null
+      // An event edition compiles its own LoRa settings, so its firmware ignores any profile written into it
+      if (!this.profile || eventMode.enabled) return null
       if (this.errors.length) throw new Error(`Factory profile is not valid: ${this.errors.join(' ')}`)
       return { payload: encodeFactoryProfile(this.profile), name: this.profile.name }
     },
