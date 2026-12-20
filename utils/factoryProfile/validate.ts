@@ -120,6 +120,9 @@ export function validateFactoryProfile(p: FactoryProfileInput): string[] {
   text('MQTT username', mqtt?.username, LIMITS.mqttUsername)
   text('MQTT password', mqtt?.password, LIMITS.mqttPassword)
   text('MQTT root topic', mqtt?.root, LIMITS.mqttRoot)
+  // With no server the device would send the login to the default public broker
+  if ((mqtt?.username || mqtt?.password) && !mqtt?.address)
+    errors.push('An MQTT username or password needs an MQTT server, or the device would send it to the public broker.')
   const bluetooth = cfg.bluetooth as Obj | undefined
   known('Bluetooth pairing mode', bluetooth?.mode, Cfg.Config_BluetoothConfig_PairingMode)
   const pin = bluetooth?.fixedPin

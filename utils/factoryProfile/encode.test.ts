@@ -198,6 +198,8 @@ describe('validateFactoryProfile', () => {
     ['unknown GPS mode', { name: 'X', config: { position: { gpsMode: 3 } } }, /GPS mode 3/],
     ['unknown Bluetooth pairing mode', { name: 'X', config: { bluetooth: { mode: 3 } } }, /pairing mode 3/],
     ['unknown preset without a region', { name: 'X', config: { lora: { modemPreset: 99 } } }, /Modem preset 99/],
+    ['an MQTT username without a server', { name: 'X', moduleConfig: { mqtt: { username: 'event' } } }, /needs an MQTT server/],
+    ['an MQTT password without a server', { name: 'X', moduleConfig: { mqtt: { address: '', password: 'secret' } } }, /needs an MQTT server/],
     // One past the firmware's last role and preset (CLIENT_BASE and MEDIUM_TURBO)
     ['role 13', { name: 'X', config: { device: { role: 13 } } }, /Role 13 is not one/],
     ['preset 17', { name: 'X', config: { lora: { modemPreset: 17 } } }, /Modem preset 17 is not one/],
@@ -317,6 +319,7 @@ describe('validateFactoryProfile', () => {
     ['a secondary channel named admin', { name: 'X', channels: [{ name: 'Event', psk: Uint8Array.of(1) }, { name: 'admin', psk: Uint8Array.of(1) }] }],
     ['a primary channel whose name only starts with admin', { name: 'X', channels: [{ name: 'admins', psk: Uint8Array.of(1) }] }],
     ['event mode without a hop limit', { name: 'X', eventMode: { edition: 19 } }],
+    ['an MQTT server without a login', { name: 'X', moduleConfig: { mqtt: { address: 'mqtt.example.org' } } }],
   ])('accepts %s', (_label, profile) => {
     expect(validateFactoryProfile(profile)).toEqual([])
   })
