@@ -308,6 +308,8 @@ const VENDOR_FILTERS: { tag: string, label: string }[] = [
   { tag: 'M5Stack', label: 'M5Stack' },
   { tag: 'NomadStar', label: 'NomadStar' },
   { tag: 'muzi', label: 'muzi ᴡᴏʀᴋꜱ' },
+  { tag: 'Meshnology', label: 'Meshnology' },
+  { tag: 'Radioddity', label: 'Radioddity' },
 ]
 
 /**
