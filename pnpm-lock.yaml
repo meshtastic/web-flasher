@@ -1509,8 +1509,8 @@ packages:
   '@jsr/meshtastic__core@2.6.4':
     resolution: {integrity: sha512-1Kz5DK6peFxluHOJR38vFwfgeJzMXTz+3p6TvibjILVhSQC2U1nu8aJbn6w5zhRqS+j79OmtrRvdzL6VNsTkkQ==, tarball: https://npm.jsr.io/~/11/@jsr/meshtastic__core/2.6.4.tgz}
 
-  '@jsr/meshtastic__protobufs@2.7.0':
-    resolution: {integrity: sha512-ndZhUyB/ADSyjJI+iSeSOoIKqNGZ2+ERVjfY0qnh4jgF740tFTwefC5mzZhOqDLbreGFYS79+429NtH5Ujdzdg==, tarball: https://npm.jsr.io/~/11/@jsr/meshtastic__protobufs/2.7.0.tgz}
+  '@jsr/meshtastic__protobufs@2.8.3':
+    resolution: {integrity: sha512-BWqR9Yy0NKR++nri0JeFNbaiIFX6Logy/IwMX0LLrwPkiIsdoKcqW7tGLv7Gnq8tFrzdXhhJhWtokP9BonTXQQ==, tarball: https://npm.jsr.io/~/11/@jsr/meshtastic__protobufs/2.8.3.tgz}
 
   '@jsr/meshtastic__transport-web-serial@0.2.1':
     resolution: {integrity: sha512-yumjEGLkAuJYOC3aWKvZzbQqi/LnqaKfNpVCY7Ki7oLtAshNiZrBLiwiFhN7+ZR9FfMdJThyBMqREBDRRWTO1Q==, tarball: https://npm.jsr.io/~/11/@jsr/meshtastic__transport-web-serial/0.2.1.tgz}
@@ -8698,14 +8698,14 @@ snapshots:
   '@jsr/meshtastic__core@2.6.4(buffer@6.0.3)':
     dependencies:
       '@bufbuild/protobuf': 2.6.0
-      '@jsr/meshtastic__protobufs': 2.7.0
+      '@jsr/meshtastic__protobufs': 2.8.3
       crc: 4.3.2(buffer@6.0.3)
       ste-simple-events: 3.0.11
       tslog: 4.9.3
     transitivePeerDependencies:
       - buffer
 
-  '@jsr/meshtastic__protobufs@2.7.0':
+  '@jsr/meshtastic__protobufs@2.8.3':
     dependencies:
       '@bufbuild/protobuf': 2.6.0
 
