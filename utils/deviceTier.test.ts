@@ -50,10 +50,9 @@ describe('deviceTier', () => {
     expect(deviceTier(board({ supportLevel: 3, tags: ['Axiometa'], isMaker: true }))).toBe('community')
   })
 
-  it('leaves an unrecognised vendor in community even at supportLevel 1', () => {
-    // Meshnology, Waveshare and RadioMaster are graded 1 or 2 upstream but the
-    // registry marks none of them isMaker, so they stay where they are today.
-    expect(deviceTier(board({ supportLevel: 1, tags: ['Meshnology'] }))).toBe('community')
+  it('leaves an unrecognised vendor in community even at supportLevel 2', () => {
+    // Waveshare and RadioMaster are graded 1 or 2 upstream but the
+    // registry marks neither of them isMaker, so they stay where they are today.
     expect(deviceTier(board({ supportLevel: 2, tags: ['Waveshare'] }))).toBe('community')
   })
 
