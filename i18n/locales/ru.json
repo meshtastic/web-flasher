@@ -85,6 +85,7 @@
     "title": "Прошить",
     "instructions": "Прошить ваше устройство. Выберите, хотите ли вы обновить ваше устройство или стереть прошивку и установить с нуля.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Удалить прошивку",
     "erase_flash_prefix": "Удалить прошивку из",
     "dfu_action_doubleclick": "двойное нажатие кнопки RST.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "После стирания прошивки, эта операция не будет доступна, пока на устройстве не прошьют новую прошивку Meshtastic.",
-      "dfu_warning": "Эта операция полностью очистит ваше устройство.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Дождитесь исчезновения накопителя, затем откройте serial monitor для завершения процесса стирания.",
       "close_instructions": "Закройте это всплывающее окно, чтобы выбрать версию прошивки и начать прошивку.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

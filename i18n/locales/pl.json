@@ -85,6 +85,7 @@
     "title": "Flash",
     "instructions": "Przeprowadź flashowanie urządzenia. Wybierz, czy chcesz zaktualizować urządzenie, czy wyczyścić flash i zainstalować od nowa.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Wyczyść flash",
     "erase_flash_prefix": "Wyczyść flash",
     "dfu_action_doubleclick": "podwójne kliknięcie przycisku RST.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "Po wymazaniu flash ta operacja nie będzie już dostępna, dopóki nowy firmware Meshtastic nie zostanie sflashowany na urządzeniu.",
-      "dfu_warning": "Ta operacja całkowicie wymaże urządzenie.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Poczekaj, aż dysk zniknie, następnie otwórz monitor szeregowy, aby zakończyć proces wymazywania.",
       "close_instructions": "Zamknij to okno, aby wybrać wersję firmware i rozpocząć flashowanie.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

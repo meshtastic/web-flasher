@@ -85,6 +85,7 @@
     "title": "Paigalda",
     "instructions": "Programmeeri oma seade. Vali, kas soovid seadet uuendada või seade tühjendada ning nullist alustada.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Kustuta programm",
     "erase_flash_prefix": "Kustuta programm",
     "dfu_action_doubleclick": "topeltklõps RST nupuga.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "Pärast flash kustutamist pole toimingud saadaval enne, kui seadmesse on installitud uus Meshtastic püsivara.",
-      "dfu_warning": "See toiming tühjendab seadme täielikult.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Oodake, kuni ketas kaob, seejärel avage jadapordi monitor kustutamisprotsessi lõpule viimiseks.",
       "close_instructions": "Sule see hüpikaken, vali püsivara versioon ja alustada programmeerimist.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",
