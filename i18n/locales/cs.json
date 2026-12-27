@@ -85,6 +85,7 @@
     "title": "Flash",
     "instructions": "Proveďte flashování zařízení. Zvolte, zda chcete zařízení aktualizovat, nebo vymazat flash a nainstalovat jej od začátku.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Vymazat flash",
     "erase_flash_prefix": "Vymazat flash",
     "dfu_action_doubleclick": "dvojitým kliknutím na tlačítko RST.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "Po vymazání flash paměti nebude tato operace znovu dostupná, dokud nebude do zařízení nahrán nový firmware Meshtastic.",
-      "dfu_warning": "Tato operace zcela vymaže vaše zařízení.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Počkejte, až disk zmizí, a poté otevřete sériový monitor, aby se proces mazání dokončil.",
       "close_instructions": "Zavřete toto vyskakovací okno, vyberte verzi firmwaru a spusťte flashování.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

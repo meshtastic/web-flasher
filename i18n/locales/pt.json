@@ -85,6 +85,7 @@
     "title": "Instalar",
     "instructions": "Instale no seu dispositivo. Escolha se deseja atualizar o dispositivo ou apagar e instalar do zero.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Apagar flash",
     "erase_flash_prefix": "Apagar flash de",
     "dfu_action_doubleclick": "clicando duas vezes no botão RST.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "Depois de apagar o flash, esta operação não estará disponível novamente até que o novo firmware da Meshtastic seja instalado no dispositivo.",
-      "dfu_warning": "Esta operação apagará o seu dispositivo completamente.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Espere pelo desaparecimento da unidade e, em seguida, abra um monitor de série para concluir o processo de apagamento.",
       "close_instructions": "Feche este pop-up para selecionar uma versão de firmware e começar a instalar.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

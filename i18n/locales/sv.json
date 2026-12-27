@@ -85,6 +85,7 @@
     "title": "Programmera",
     "instructions": "Programmera enheten. Välj om du vill uppdatera din enhet eller tömma internminnet och installera om från grunden.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Radera flashminnet",
     "erase_flash_prefix": "Radera flashminnet på",
     "dfu_action_doubleclick": "dubbelklicka på RST-knappen.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "Efter radering av flashminnet, kommer denna åtgärd inte att vara tillgänglig igen förrän nya Meshtastic-programvara är installerad på enheten.",
-      "dfu_warning": "Denna åtgärd kommer att radera allt på din enhet.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Vänta på att lagringsenheten försvinner, öppna seda en seriell konsol för att slutföra raderingsprocessen.",
       "close_instructions": "Stäng denna pop-up för att välja en firmware-version och påbörja installationen.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

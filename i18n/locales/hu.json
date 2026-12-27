@@ -85,6 +85,7 @@
     "title": "Flashelés",
     "instructions": "Flasheld az eszközt. Válaszd ki, hogy frissíteni szeretnéd, vagy teljes törlés után újratelepíteni.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "Flash törlése",
     "erase_flash_prefix": "Flash törlése az eszközön",
     "dfu_action_doubleclick": "a RST gomb kétszeri megnyomásával.",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "A flash törlése után ez a művelet nem lesz elérhető, amíg új Meshtastic firmware nincs felírva az eszközre.",
-      "dfu_warning": "Ez a művelet teljesen törli az eszközt.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "Várd meg, amíg a meghajtó eltűnik, majd nyiss meg egy soros konzolt a törlési folyamat befejezéséhez.",
       "close_instructions": "Zárd be ezt az ablakot, hogy kiválaszd a firmware-verziót és elkezdd a flashelést.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

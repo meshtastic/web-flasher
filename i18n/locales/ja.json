@@ -85,6 +85,7 @@
     "title": "書き込み",
     "instructions": "端末に書き込みます。端末を更新するか、端末を消去して一からインストールするかを選択します。",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "フラッシュメモリを消去",
     "erase_flash_prefix": "次のフラッシュメモリを消去",
     "dfu_action_doubleclick": "RST ボタンをダブルクリックします。",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "フラッシュメモリを消去した後、新しいMeshtasticファームウェアがデバイス上に書き込み完了するまで、この操作は利用できません。",
-      "dfu_warning": "この操作を行うとデバイスが完全に消去されます。",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "ドライブが消えるのを待ち、シリアルモニタを開いて消去プロセスを完了します。",
       "close_instructions": "このポップアップを閉じてファームウェアバージョンを選択し、書き込みを開始します。",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

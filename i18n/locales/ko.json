@@ -85,6 +85,7 @@
     "title": "플래시",
     "instructions": "장치를 플래시하세요. 장치를 업데이트할지, 기존 펌웨어를 지우고 처음부터 설치할지 선택하세요.",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "펌웨어 지우기",
     "erase_flash_prefix": "펌웨어 지우기",
     "dfu_action_doubleclick": "RST 버튼 더블클릭",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "기존 펌웨어를 지운 후에는 이 작업이 다시 사용할 수 없게 되며, 장치에 새로운 Meshtastic 펌웨어를 플래시할 때까지 해당 기능이 복원되지 않습니다.",
-      "dfu_warning": "이 작업은 기기를 완전히 초기화합니다.",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "드라이브가 사라질 때까지 기다린 후 시리얼 모니터를 열어 삭제 과정을 완료합니다.",
       "close_instructions": "이 팝업을 닫고 펌웨어 버전을 선택한 후 플래싱을 시작하세요.",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",

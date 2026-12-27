@@ -85,6 +85,7 @@
     "title": "燒錄",
     "instructions": "燒錄您的裝置。請選擇你是要更新您的裝置，還是要清除所有資料並全新安裝。",
     "not_in_release": "The selected release has no build for {device}. Choose another release.",
+    "release_unreachable": "Could not reach release.meshtastic.org to see which boards this release built. Check your connection and reload.",
     "erase_flash": "清除快閃記憶體",
     "erase_flash_prefix": "清除快閃記憶體",
     "dfu_action_doubleclick": "雙擊 RST 按鈕。",
@@ -130,7 +131,8 @@
     },
     "erase_uf2": {
       "warning": "擦除闪存后，除非你在设备上刷入新的Meshtastic 固件，否则该选项将不再可用。",
-      "dfu_warning": "此操作将完全擦除您的设备。",
+      "dfu_warning": "Copying an erase file in step 3 deletes the device's settings, keys and node list.",
+      "copy_instructions": "Download the erase file and copy it to the DFU drive. It erases the device and installs no Meshtastic firmware.",
       "wait_for_drive": "等待驱动器“消失”，然后打开串行监视器来完成擦除过程。",
       "close_instructions": "关闭此弹出窗口以选择一个固件版本并开始刷入。",
       "bootloader_file_hint": "Recommended: open INFO_UF2.TXT on the DFU drive. If it has a Factory-Erase line, this file works on any board. Older bootloaders ignore it and nothing is erased.",
