@@ -60,5 +60,13 @@
     "postcss": "^8.5.23",
     "tailwindcss": "^3.4.19",
     "vitest": "^4.1.11"
+  },
+  "pnpm": {
+    "overrides": {
+      "@mapbox/node-pre-gyp>tar": "^8.2.3",
+      "flowbite-vue>nanoid": "^5.1.16",
+      "readdir-glob>minimatch": "^11.0.31",
+      "workbox-build>glob": "^14.0.9"
+    }
   }
 }
