@@ -2434,15 +2434,6 @@ packages:
       rollup:
         optional: true
 
-  '@rollup/plugin-terser@1.0.0':
-    resolution: {integrity: sha512-FnCxhTBx6bMOYQrar6C8h3scPt8/JwIzw3+AJ2K++6guogH5fYaIFia+zZuhqv0eo1RN7W1Pz630SyvLbDjhtQ==}
-    engines: {node: '>=20.0.0'}
-    peerDependencies:
-      rollup: ^2.0.0||^3.0.0||^4.0.0
-    peerDependenciesMeta:
-      rollup:
-        optional: true
-
   '@rollup/plugin-terser@1.1.0':
     resolution: {integrity: sha512-b6C6M5XyeKyMe+gmoquyRmrKEmaBfgHO1A/Z5NHDV060ECJEfmi4XV/7UuPm2UcT9IHmB65l0Hmi7ZZYSPRAtA==}
     engines: {node: '>=20.0.0'}
@@ -5376,8 +5367,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -10024,14 +10015,6 @@ snapshots:
     optionalDependencies:
       rollup: 4.70.1
 
-  '@rollup/plugin-terser@1.0.0(rollup@4.70.1)':
-    dependencies:
-      serialize-javascript: 7.1.4
-      smob: 1.6.2
-      terser: 5.51.4
-    optionalDependencies:
-      rollup: 4.70.1
-
   '@rollup/plugin-terser@1.1.0(rollup@4.70.1)':
     dependencies:
       serialize-javascript: 7.1.4
@@ -12867,7 +12850,7 @@ snapshots:
       h3: 1.15.11
       http-shutdown: 1.2.2
       jiti: 2.7.0
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       pathe: 2.0.3
       std-env: 4.3.0
       tinyclip: 0.1.15
@@ -13245,7 +13228,7 @@ snapshots:
       formdata-polyfill: 4.0.10
     optional: true
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-gyp-build@4.8.4: {}
 
@@ -13649,7 +13632,7 @@ snapshots:
 
   path-scurry@2.0.2:
     dependencies:
-      lru-cache: 11.5.2
+      lru-cache: 11.5.4
       minipass: 7.1.3
 
   path-scurry@3.0.3:
@@ -15357,7 +15340,7 @@ snapshots:
       '@rollup/plugin-babel': 6.1.0(@babel/core@7.29.7(supports-color@10.2.2))(rollup@4.70.1)(supports-color@10.2.2)
       '@rollup/plugin-node-resolve': 16.0.3(rollup@4.70.1)
       '@rollup/plugin-replace': 6.0.3(rollup@4.70.1)
-      '@rollup/plugin-terser': 1.0.0(rollup@4.70.1)
+      '@rollup/plugin-terser': 1.1.0(rollup@4.70.1)
       '@trickfilm400/rollup-plugin-off-main-thread': 3.0.0-pre1
       ajv: 8.20.0
       common-tags: 1.8.2
