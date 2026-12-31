@@ -71,6 +71,18 @@ export const shouldAutoSelectMui = (target: DeviceHardware) => {
     && target.platformioTarget !== 'heltec-v4-r8-oled'
 }
 
+/**
+ * The board a connected radio runs. Several boards share a hardware model (the RAK WisMesh Pocket V3
+ * reports RAK4631's), so the firmware's PlatformIO env from MyNodeInfo names it first, then the env
+ * without its display variant suffix, and the hardware model only when neither matches.
+ */
+export const detectTarget = (targets: DeviceHardware[], pioEnv: string | undefined, hwModel: number | undefined) => {
+  const baseEnv = pioEnv?.replace(/-(tft|inkhud)$/, '')
+  return (pioEnv ? targets.find(target => target.platformioTarget === pioEnv) : undefined)
+    ?? (baseEnv ? targets.find(target => target.platformioTarget === baseEnv) : undefined)
+    ?? targets.find(target => target.hwModel === hwModel)
+}
+
 export const useDeviceStore = defineStore('device', {
   state: () => {
     return {
@@ -568,20 +580,14 @@ export const useDeviceStore = defineStore('device', {
             throw error
           }
         }
+        // Firmware sends MyNodeInfo, which carries the env, before the metadata packet.
+        let pioEnv: string | undefined
+        device.events.onMyNodeInfo.subscribe((info: any) => {
+          pioEnv = info?.pioEnv || undefined
+        })
         device.events.onDeviceMetadataPacket.subscribe(async (packet: any) => {
-          console.log('Received device metadata packet:', packet)
-          // Try to find the device by pio env name first, then hw model if that fails
-          let targetDevice: DeviceHardware | undefined = undefined
-          if (packet?.data?.platformioTarget?.length > 0) {
-            targetDevice = this.targets.find(
-              (target: DeviceHardware) => target.platformioTarget === packet?.data?.platformioTarget,
-            )
-          }
-          if (!targetDevice) {
-            targetDevice = this.targets.find(
-              (target: DeviceHardware) => target.hwModel === packet?.data?.hwModel,
-            )
-          }
+          console.log('Received device metadata packet:', packet, 'pio env:', pioEnv)
+          const targetDevice = detectTarget(this.targets, pioEnv, packet?.data?.hwModel)
           if (targetDevice) {
             console.log('Found device onDeviceMetadataPacket', targetDevice)
             this.setSelectedTarget(targetDevice)
