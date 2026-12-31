@@ -108,7 +108,7 @@
         <div class="grid gap-3">
           <template v-for="variant in variantTargets" :key="variant.platformioTarget">
             <a
-              v-if="firmwareStore.selectedFirmware?.id && !firmwareStore.isPrBuild"
+              v-if="firmwareStore.selectedFirmware?.id && !firmwareStore.isPrBuild && !profileStore.isActive"
               :href="getDownloadUf2Url(variant)"
               class="w-full text-gray-900 bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-800 shadow-lg shadow-green-800/50 font-medium rounded-lg text-sm px-5 py-3 text-center transition-all"
               @click="trackUf2Download(variant)"
@@ -128,7 +128,7 @@
       </template>
       <template v-else>
         <a
-          v-if="firmwareStore.selectedFirmware?.id && !firmwareStore.isPrBuild"
+          v-if="firmwareStore.selectedFirmware?.id && !firmwareStore.isPrBuild && !profileStore.isActive"
           :href="getDownloadUf2Url(deviceStore.$state.selectedTarget)"
           class="block w-full text-gray-900 bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-800 shadow-lg shadow-green-800/50 font-medium rounded-lg text-sm px-5 py-3 text-center transition-all"
           @click="trackUf2Download(deviceStore.$state.selectedTarget)"
@@ -157,6 +157,9 @@ import { computed } from 'vue'
 
 import { useDeviceStore } from '../../stores/deviceStore'
 import { useFirmwareStore } from '../../stores/firmwareStore'
+import { useFactoryProfileStore } from '../../stores/factoryProfileStore'
+import { useToastStore } from '../../stores/toastStore'
+import { useI18n } from 'vue-i18n'
 import { artifactArchForDevice } from '~/utils/prBuild'
 import type { DeviceHardware } from '~/types/api'
 import ReleaseNotes from './ReleaseNotes.vue'
@@ -164,6 +167,9 @@ import NrfBootloaderNotice from './NrfBootloaderNotice.vue'
 
 const deviceStore = useDeviceStore()
 const firmwareStore = useFirmwareStore()
+const profileStore = useFactoryProfileStore()
+const toastStore = useToastStore()
+const { t } = useI18n()
 
 const variantTargets = computed<DeviceHardware[]>(() => {
   const selected = deviceStore.$state.selectedTarget
@@ -225,13 +231,27 @@ const downloadUf2FileFsForTarget = async (target?: DeviceHardware) => {
   console.log(searchRegex)
   firmwareStore.trackFlashStart(target, { method: 'uf2' })
   try {
-    // PR build artifacts are arch-scoped zips (e.g. esp32-s3 → esp32s3)
-    await firmwareStore.downloadUf2FileSystem(searchRegex, artifactArchForDevice(target.architecture))
+    if (profileStore.isActive && firmwareStore.selectedFirmware?.id && !firmwareStore.isPrBuild) {
+      const firmwareVersion = firmwareStore.selectedFirmware.id.replace('v', '')
+      await firmwareStore.downloadProfiledReleaseUf2(`firmware-${target.platformioTarget}${suffix}-${firmwareVersion}.uf2`)
+    }
+    else {
+      // PR build artifacts are arch-scoped zips (e.g. esp32-s3 → esp32s3)
+      await firmwareStore.downloadUf2FileSystem(searchRegex, artifactArchForDevice(target.architecture))
+    }
     firmwareStore.trackDownload(target, false, 'uf2')
   }
   catch (error) {
     console.error('Error extracting UF2:', error)
     firmwareStore.trackFlashError(error)
+    // With custom settings the file is built here, so a failure has to be shown; nothing else reports it
+    if (profileStore.isActive) {
+      toastStore.addToast({
+        type: 'error',
+        title: t('profile.download_failed'),
+        message: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
 }
 
